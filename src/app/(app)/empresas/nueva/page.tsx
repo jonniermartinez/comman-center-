@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import { SelectorTipo } from "@/components/empresas/selector-tipo"
-import type { TipoEmpresa } from "@/lib/tipo-empresa"
+import { MEDIOS_PAGO_CDA, type TipoEmpresa } from "@/lib/tipo-empresa"
 import { toast } from "sonner"
 
 import { CityCombobox } from "@/components/city-combobox"
@@ -198,7 +198,18 @@ export default function NuevaEmpresaPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2 sm:col-span-2">
                   <Label>Tipo de empresa</Label>
-                  <SelectorTipo value={tipo} onChange={setTipo} />
+                  <SelectorTipo
+                    value={tipo}
+                    onChange={(t) => {
+                      setTipo(t)
+                      // Un CDA cobra con seis medios; las demás empresas, con todos.
+                      setPayments(
+                        t === "cda"
+                          ? db.payment_methods.map((p) => p.code).filter((c) => (MEDIOS_PAGO_CDA as readonly string[]).includes(c))
+                          : db.payment_methods.map((p) => p.code),
+                      )
+                    }}
+                  />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="name">Nombre de la empresa *</Label>
@@ -440,7 +451,7 @@ export default function NuevaEmpresaPage() {
                   </p>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {db.payment_methods.map((pm) => (
+                  {db.payment_methods.filter((pm) => tipo !== "cda" || (MEDIOS_PAGO_CDA as readonly string[]).includes(pm.code)).map((pm) => (
                     <label
                       key={pm.code}
                       className={cn(
