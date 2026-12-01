@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
 
+import { esAutomotriz } from "@/lib/tipo-empresa"
 import { PageHeader } from "@/components/page-header"
 import { ProductoAcciones } from "@/components/productos/producto-acciones"
 import { ProductoDialog } from "@/components/productos/producto-dialog"
@@ -43,13 +44,18 @@ export default async function ProductosPage({ params }: PageProps<"/e/[slug]/pro
 
   const productos = await listCompanyProducts(company.id)
   const activos = productos.filter((p) => p.active)
+  const automotriz = esAutomotriz(company.tipo)
   const conBonos = activos.filter((p) => p.bonos.length > 0).length
 
   return (
     <>
       <PageHeader
         title="Productos"
-        description={`Lo que vende ${company.name}, con su precio y los bonos que autoriza. El comercial elige de acá: el valor de una venta no se digita a mano.`}
+        description={
+          automotriz
+            ? `Los servicios que vende ${company.name}. El valor de cada venta sale de la orden de servicio, con sus adiciones y descuentos.`
+            : `Lo que vende ${company.name}, con su precio y los bonos que autoriza. El comercial elige de acá: el valor de una venta no se digita a mano.`
+        }
         actions={<ProductoDialog companyId={company.id} />}
       />
 
@@ -57,7 +63,7 @@ export default async function ProductosPage({ params }: PageProps<"/e/[slug]/pro
         className="mb-6"
         items={[
           { label: "Productos activos", value: activos.length, unit: "cantidad" },
-          { label: "Con bonos autorizados", value: conBonos, unit: "cantidad" },
+          ...(automotriz ? [] : [{ label: "Con bonos autorizados", value: conBonos, unit: "cantidad" as const }]),
           {
             label: "Precio más alto",
             value: activos.reduce((max, p) => Math.max(max, p.price), 0),
@@ -72,7 +78,7 @@ export default async function ProductosPage({ params }: PageProps<"/e/[slug]/pro
             <TableRow>
               <TableHead>Producto</TableHead>
               <TableHead className="w-32 text-right">Precio</TableHead>
-              <TableHead>Bonos autorizados</TableHead>
+              {!automotriz && <TableHead>Bonos autorizados</TableHead>}
               <TableHead className="w-24 text-right">Ventas</TableHead>
               <TableHead className="w-10" />
             </TableRow>
@@ -98,6 +104,7 @@ export default async function ProductosPage({ params }: PageProps<"/e/[slug]/pro
                 <TableCell className="text-right font-medium tabular-nums">
                   {formatCOP(p.price)}
                 </TableCell>
+                {!automotriz && (
                 <TableCell>
                   {p.bonos.length === 0 ? (
                     <span className="text-xs text-muted-foreground">Sin bonos</span>
@@ -111,6 +118,7 @@ export default async function ProductosPage({ params }: PageProps<"/e/[slug]/pro
                     </div>
                   )}
                 </TableCell>
+                )}
                 <TableCell className="text-right tabular-nums text-muted-foreground">
                   {p.ventas}
                 </TableCell>
