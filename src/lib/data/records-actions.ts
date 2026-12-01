@@ -159,8 +159,6 @@ export interface VentaInput {
   financing_code?: string | null
   product_code?: string | null
   company_product_id?: string | null
-  /** Solo CDA (070): el combo vendido. Una escuela no lo manda. */
-  combo_id?: string | null
   school_code?: string | null
   state_code?: string | null
   channel_code?: string | null

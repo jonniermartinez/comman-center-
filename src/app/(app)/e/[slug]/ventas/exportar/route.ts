@@ -1,10 +1,9 @@
 import type { NextRequest } from "next/server"
 
-import { loadCatalogoCda } from "@/lib/data/cda"
 import { getCompanyContext, nombreDe } from "@/lib/data/company"
 import { descargaXlsx, encabezadoDe } from "@/lib/data/exportar"
 import { allSales, leerFiltros } from "@/lib/data/records"
-import { esAutomotriz, esCda } from "@/lib/tipo-empresa"
+import { esAutomotriz } from "@/lib/tipo-empresa"
 
 /**
  * Las ventas del filtro, en Excel: las mismas que muestra el listado con ese
@@ -20,8 +19,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   }
 
   const automotriz = esAutomotriz(company.tipo)
-  const cda = esCda(company.tipo)
-  const combos = cda ? (await loadCatalogoCda(company.id)).combos : []
   const filtros = leerFiltros(Object.fromEntries(req.nextUrl.searchParams))
   const { rows, truncado } = await allSales(company.id, filtros)
 
@@ -46,7 +43,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
           filtros.estado ? `Estado: ${nombreDe(company.estados, filtros.estado)}` : null,
         ],
       }),
-      columnas: cda ? columnasCda : automotriz ? columnasAutomotriz : [
+      columnas: automotriz ? columnasAutomotriz : [
         { titulo: "Fecha", ancho: 12 },
         { titulo: "Sede", ancho: 18 },
         { titulo: "Responsable", ancho: 24 },
@@ -73,26 +70,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
         { titulo: "Referencia del crédito", ancho: 22 },
         { titulo: "Observación", ancho: 40 },
       ],
-      filas: cda ? rows.map((v) => [
-        { fecha: v.report_date },
-        sede(v.branch_id),
-        v.responsable_nombre,
-        catalogo(company.estados, v.state_code),
-        v.licencia_id,
-        v.licencia_nombre,
-        v.licencia_celular,
-        v.placa,
-        v.combo_id
-          ? (combos.find((c) => c.id === v.combo_id)?.name ?? "Combo")
-          : producto(v.company_product_id, v.product_code),
-        v.combo_id ? "Combo" : "Servicio",
-        catalogo(company.traficos, v.traffic_code),
-        catalogo(company.canales, v.channel_code),
-        { pesos: Number(v.valor_final) },
-        { pesos: Number(v.recaudo) },
-        { pesos: Number(v.saldo) },
-        v.observacion,
-      ]) : automotriz ? rows.map((v) => [
+      filas: automotriz ? rows.map((v) => [
         { fecha: v.report_date },
         sede(v.branch_id),
         v.responsable_nombre,
@@ -185,25 +163,5 @@ const columnasAutomotriz = [
   { titulo: "Id asociado", ancho: 14 },
   { titulo: "Id referido", ancho: 14 },
   { titulo: "Posible adición", ancho: 24 },
-  { titulo: "Observación", ancho: 40 },
-]
-
-/** Las columnas de la venta de un CDA (070). */
-const columnasCda = [
-  { titulo: "Fecha", ancho: 12 },
-  { titulo: "Sede", ancho: 22 },
-  { titulo: "Responsable", ancho: 24 },
-  { titulo: "Estado", ancho: 14 },
-  { titulo: "Documento", ancho: 16 },
-  { titulo: "Cliente", ancho: 30 },
-  { titulo: "Celular", ancho: 14 },
-  { titulo: "Placa", ancho: 10 },
-  { titulo: "Servicio o combo", ancho: 36 },
-  { titulo: "Clase", ancho: 10 },
-  { titulo: "Origen del tráfico", ancho: 20 },
-  { titulo: "Canal", ancho: 14 },
-  { titulo: "Valor", ancho: 14 },
-  { titulo: "Recaudo", ancho: 14 },
-  { titulo: "Saldo", ancho: 14 },
   { titulo: "Observación", ancho: 40 },
 ]

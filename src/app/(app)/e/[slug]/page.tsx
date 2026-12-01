@@ -23,8 +23,7 @@ import { getCompanyContext } from "@/lib/data/company"
 import { loadDashboard, MESES_COMPARATIVO } from "@/lib/data/dashboard"
 import { formatCOP, formatCOPShort, formatNumber, formatPercent, todayISO } from "@/lib/format"
 import { monthLabel } from "@/lib/kpi"
-import { DashboardCda } from "@/components/cda/dashboard-cda"
-import { esAutomotriz, esCda } from "@/lib/tipo-empresa"
+import { esAutomotriz } from "@/lib/tipo-empresa"
 import { mesActivo } from "@/lib/store/periodo-server"
 
 /**
@@ -45,19 +44,6 @@ export default async function DashboardPage({
 
   const hoy = todayISO()
   const mes = await mesActivo(sp.mes)
-  // Un CDA es un nicho propio: su dashboard no pasa por nada de las escuelas.
-  if (esCda(company.tipo)) {
-    return (
-      <DashboardCda
-        companyId={company.id}
-        companyName={company.name}
-        slug={slug}
-        mes={mes}
-        branches={company.branches}
-        sedeId={typeof sp.sede === "string" ? sp.sede : undefined}
-      />
-    )
-  }
   // Cuántos meses compara la tabla de pauta: tres por defecto, o seis o doce.
   const pedidos = Number(sp.comparar)
   const comparar = (MESES_COMPARATIVO as readonly number[]).includes(pedidos) ? pedidos : 3

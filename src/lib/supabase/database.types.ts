@@ -226,9 +226,6 @@ export type Database = {
       }
       branches: {
         Row: {
-          celular: string | null
-          direccion: string | null
-          responsable: string | null
           city: string | null
           company_id: string
           created_at: string
@@ -241,9 +238,6 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          celular?: string | null
-          direccion?: string | null
-          responsable?: string | null
           city?: string | null
           company_id: string
           created_at?: string
@@ -256,9 +250,6 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          celular?: string | null
-          direccion?: string | null
-          responsable?: string | null
           city?: string | null
           company_id?: string
           created_at?: string
@@ -645,171 +636,6 @@ export type Database = {
           },
         ]
       }
-      company_combo_items: {
-        Row: {
-          combo_id: string
-          company_product_id: string
-        }
-        Insert: {
-          combo_id: string
-          company_product_id: string
-        }
-        Update: {
-          combo_id?: string
-          company_product_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "company_combo_items_combo_id_fkey"
-            columns: ["combo_id"]
-            isOneToOne: false
-            referencedRelation: "company_combos"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "company_combo_items_company_product_id_fkey"
-            columns: ["company_product_id"]
-            isOneToOne: false
-            referencedRelation: "company_products"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      company_combo_prices: {
-        Row: {
-          branch_id: string
-          combo_id: string
-          company_id: string
-          price: number
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          branch_id: string
-          combo_id: string
-          company_id: string
-          price: number
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          branch_id?: string
-          combo_id?: string
-          company_id?: string
-          price?: number
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "company_combo_prices_branch_id_fkey"
-            columns: ["branch_id"]
-            isOneToOne: false
-            referencedRelation: "branches"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "company_combo_prices_combo_id_fkey"
-            columns: ["combo_id"]
-            isOneToOne: false
-            referencedRelation: "company_combos"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "company_combo_prices_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "company_combo_prices_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "company_combo_prices_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "v_user_activity"
-            referencedColumns: ["user_id"]
-          },
-        ]
-      }
-      company_combos: {
-        Row: {
-          active: boolean
-          company_id: string
-          created_at: string
-          created_by: string | null
-          id: string
-          name: string
-          sort_order: number
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          active?: boolean
-          company_id: string
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          name: string
-          sort_order?: number
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          active?: boolean
-          company_id?: string
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          name?: string
-          sort_order?: number
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "company_combos_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "company_combos_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "company_combos_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "v_user_activity"
-            referencedColumns: ["user_id"]
-          },
-          {
-            foreignKeyName: "company_combos_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "company_combos_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "v_user_activity"
-            referencedColumns: ["user_id"]
-          },
-        ]
-      }
       company_financing_types: {
         Row: {
           active: boolean
@@ -1029,72 +855,8 @@ export type Database = {
           },
         ]
       }
-      company_product_prices: {
-        Row: {
-          branch_id: string
-          company_id: string
-          company_product_id: string
-          price: number
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          branch_id: string
-          company_id: string
-          company_product_id: string
-          price: number
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          branch_id?: string
-          company_id?: string
-          company_product_id?: string
-          price?: number
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "company_product_prices_branch_id_fkey"
-            columns: ["branch_id"]
-            isOneToOne: false
-            referencedRelation: "branches"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "company_product_prices_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "company_product_prices_company_product_id_fkey"
-            columns: ["company_product_id"]
-            isOneToOne: false
-            referencedRelation: "company_products"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "company_product_prices_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "company_product_prices_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "v_user_activity"
-            referencedColumns: ["user_id"]
-          },
-        ]
-      }
       company_products: {
         Row: {
-          categoria: string | null
           active: boolean
           catalog_code: string | null
           company_id: string
@@ -1109,7 +871,6 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
-          categoria?: string | null
           active?: boolean
           catalog_code?: string | null
           company_id: string
@@ -1124,7 +885,6 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
-          categoria?: string | null
           active?: boolean
           catalog_code?: string | null
           company_id?: string
@@ -2681,7 +2441,6 @@ export type Database = {
       }
       sales: {
         Row: {
-          combo_id: string | null
           ad_category_code: string | null
           adicion: number
           archived_at: string | null
@@ -2761,7 +2520,6 @@ export type Database = {
           servicios_premium: string[] | null
         }
         Insert: {
-          combo_id?: string | null
           ad_category_code?: string | null
           adicion?: number
           archived_at?: string | null
@@ -2841,7 +2599,6 @@ export type Database = {
           servicios_premium?: string[] | null
         }
         Update: {
-          combo_id?: string | null
           ad_category_code?: string | null
           adicion?: number
           archived_at?: string | null
@@ -3191,23 +2948,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      v_cda_mensual: {
-        Row: {
-          branch_id: string | null
-          combo_cant: number | null
-          combo_fact: number | null
-          company_id: string | null
-          facturacion: number | null
-          period_month: string | null
-          recaudo: number | null
-          soat_cant: number | null
-          soat_fact: number | null
-          tm_cant: number | null
-          tm_fact: number | null
-          ventas: number | null
-        }
-        Relationships: []
       }
       v_daily_activity: {
         Row: {
