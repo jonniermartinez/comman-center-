@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { SelectorTipo } from "@/components/empresas/selector-tipo"
+import type { TipoEmpresa } from "@/lib/tipo-empresa"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -52,6 +54,7 @@ export default function ConfiguracionPage() {
   const [city, setCity] = useState(company.city ?? "")
   const [department, setDepartment] = useState(company.department ?? "")
   const [crmLabel, setCrmLabel] = useState(company.crm_label ?? "")
+  const [tipo, setTipo] = useState<TipoEmpresa>(company.tipo)
   const [dominio, setDominio] = useState(company.domain ?? "")
   const [whatsapp, setWhatsapp] = useState(company.whatsapp ?? "")
   const [accent, setAccent] = useState(company.accent_color)
@@ -125,6 +128,15 @@ export default function ConfiguracionPage() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2 sm:col-span-2">
+              <Label>Tipo de empresa</Label>
+              <SelectorTipo value={tipo} onChange={setTipo} disabled={!isSuperAdmin} />
+              <p className="text-xs text-muted-foreground">
+                {isSuperAdmin
+                  ? "Cambia el formato de ventas, dashboard y objetivos. Las ventas ya registradas no se modifican."
+                  : "Solo el super admin cambia el tipo de empresa."}
+              </p>
+            </div>
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="name">Nombre</Label>
               <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -207,6 +219,7 @@ export default function ConfiguracionPage() {
                   domain: dominio.trim().replace(/^https?:\/\//, "").replace(/\/$/, "") || null,
                   whatsapp: whatsapp.replace(/\D/g, "") || null,
                   accent_color: accent,
+                  ...(isSuperAdmin && tipo !== company.tipo ? { tipo } : {}),
                 })
                 if (r.ok) toast.success("Datos actualizados")
                 else toast.error(r.error)
