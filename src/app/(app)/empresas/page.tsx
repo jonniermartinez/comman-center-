@@ -55,10 +55,10 @@ import { cn } from "@/lib/utils"
 type Vista = "escuelas" | "clinica" | "cda" | "general"
 
 const VISTAS: { code: Vista; label: string }[] = [
-  { code: "escuelas", label: "Escuelas" },
-  { code: "clinica", label: "Clínica del Rayón" },
-  { code: "cda", label: "CDA Grupo Sport" },
-  { code: "general", label: "General" },
+  { code: "escuelas", label: "Escuelas de conducción" },
+  { code: "clinica", label: "Servicio automotriz" },
+  { code: "cda", label: "Centro de Diagnóstico Automotor" },
+  { code: "general", label: "Todas" },
 ]
 
 function grupoDe(c: Pick<Company, "tipo" | "slug">): Exclude<Vista, "general"> {
@@ -161,6 +161,10 @@ export default function EmpresasPage() {
           { label: "Servicios vendidos del mes", value: consolidado.ventas, icon: TrendingUp, hint: "Clínica del Rayón" },
           { label: "Facturación del mes", value: consolidado.facturacion, unit: "moneda", icon: Building2, hint: "Clínica del Rayón" },
           { label: "Recaudo del mes", value: consolidado.recaudo, unit: "moneda", icon: Building2, hint: "Clínica del Rayón" },
+        ] : vista === "cda" ? [
+          { label: "Ventas del mes", value: consolidado.ventas, icon: TrendingUp, hint: hintDe(vista) },
+          { label: "Facturación del mes", value: consolidado.facturacion, unit: "moneda", icon: Building2, hint: hintDe(vista) },
+          { label: "Recaudo del mes", value: consolidado.recaudo, unit: "moneda", icon: Building2, hint: hintDe(vista) },
         ] : [
           {
             label: "Ventas del mes",
@@ -227,7 +231,13 @@ export default function EmpresasPage() {
 }
 
 function hintDe(vista: Vista) {
-  return vista === "escuelas" ? "Escuelas" : vista === "cda" ? "CDA Grupo Sport" : "Todas las empresas"
+  return vista === "escuelas"
+    ? "Escuelas de conducción"
+    : vista === "cda"
+      ? "Centros de diagnóstico automotor"
+      : vista === "clinica"
+        ? "Servicio automotriz"
+        : "Todas las empresas"
 }
 
 function CompanyCard({
@@ -374,7 +384,14 @@ function CompanyCard({
       />
 
       <CardContent className="pt-4 pb-5">
-        {esAutomotriz(company.tipo) ? (
+        {esCda(company.tipo) ? (
+          <MetricasCda
+            month={month}
+            ventas={totals.ventas}
+            facturacion={totals.facturacion}
+            recaudo={totals.recaudo}
+          />
+        ) : esAutomotriz(company.tipo) ? (
           <MetricasAutomotriz
             companyId={company.id}
             month={month}
@@ -439,6 +456,35 @@ function CompanyCard({
         </Button>
       </CardFooter>
     </Card>
+  )
+}
+
+/**
+ * Las cifras de la tarjeta de un CDA (070): ventas, facturación y recaudo.
+ * Sin licencias, renovaciones ni pauta, que son de las escuelas.
+ */
+function MetricasCda({
+  month,
+  ventas,
+  facturacion,
+  recaudo,
+}: {
+  month: string
+  ventas: number
+  facturacion: number
+  recaudo: number
+}) {
+  return (
+    <>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm text-muted-foreground">Ventas de {monthLabel(month)}</span>
+        <span className="text-2xl font-semibold tabular-nums">{formatNumber(ventas)}</span>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t pt-4">
+        <Cifra label="Facturación" valor={formatCOPShort(facturacion)} />
+        <Cifra label="Recaudo" valor={formatCOPShort(recaudo)} />
+      </div>
+    </>
   )
 }
 
