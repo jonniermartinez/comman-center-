@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation"
 
-import { esAutomotriz } from "@/lib/tipo-empresa"
+import { ProductosCda } from "@/components/cda/productos-cda"
+import { loadCatalogoCda } from "@/lib/data/cda"
+import { esAutomotriz, esCda } from "@/lib/tipo-empresa"
 import { PageHeader } from "@/components/page-header"
 import { ProductoAcciones } from "@/components/productos/producto-acciones"
 import { ProductoDialog } from "@/components/productos/producto-dialog"
@@ -39,6 +41,18 @@ export default async function ProductosPage({ params }: PageProps<"/e/[slug]/pro
           La lista de productos de {company.name} la administra un coordinador o el super admin.
         </AlertDescription>
       </Alert>
+    )
+  }
+
+  // Un CDA tiene precio por sede y combos: su pantalla es otra.
+  if (esCda(company.tipo)) {
+    return (
+      <ProductosCda
+        companyId={company.id}
+        companyName={company.name}
+        branches={company.branches}
+        catalogo={await loadCatalogoCda(company.id)}
+      />
     )
   }
 

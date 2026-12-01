@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache"
 import { requireSession } from "@/lib/auth/session"
 import { logAudit } from "@/lib/data/audit"
 import { slugify } from "@/lib/format"
-import { normalizarTipo, type TipoEmpresa } from "@/lib/tipo-empresa"
+import { MEDIOS_PAGO_CDA, normalizarTipo, type TipoEmpresa } from "@/lib/tipo-empresa"
+import { SERVICIOS_CDA } from "@/lib/cda"
 import { esCodigoKpi } from "@/lib/indicadores"
 import { createClient } from "@/lib/supabase/server"
 
@@ -38,7 +39,7 @@ export interface NewCompanyInput {
   department?: string
   accent_color: string
   crm_label?: string
-  /** Escuela (por defecto) o servicio automotriz. */
+  /** Escuela (por defecto), servicio automotriz o CDA. */
   tipo?: TipoEmpresa
   modules: string[]
   financing_codes: string[]
@@ -65,6 +66,7 @@ export async function createCompany(
   if (name.length < 2) return { ok: false, error: "El nombre es obligatorio." }
 
   const slug = await slugLibre(name)
+  const tipo = normalizarTipo(input.tipo)
 
   const { data: company, error } = await supabase
     .from("companies")
@@ -76,7 +78,7 @@ export async function createCompany(
       department: input.department?.trim() || null,
       accent_color: input.accent_color,
       crm_label: input.crm_label?.trim() || name,
-      tipo: normalizarTipo(input.tipo),
+      tipo,
       created_by: session.profile.id,
     })
     .select("id, slug")
@@ -121,7 +123,8 @@ export async function createCompany(
       })),
     ),
     supabase.from("company_payment_methods").insert(
-      input.payment_codes.map((method_code, i) => ({
+      // Un CDA nace con sus seis medios de pago, sin que haya que elegirlos.
+      (tipo === "cda" ? [...MEDIOS_PAGO_CDA] : input.payment_codes).map((method_code, i) => ({
         company_id: company.id,
         method_code,
         active: true,
@@ -132,6 +135,21 @@ export async function createCompany(
 
   const fallo = [modulos, financiaciones, medios].find((r) => r.error)
   if (fallo?.error) return { ok: false, error: fallo.error.message, slug: company.slug }
+
+  // Un CDA nace con sus siete servicios, sin precio: cada sede fija el suyo.
+  if (tipo === "cda") {
+    const { error: errorServicios } = await supabase.from("company_products").insert(
+      SERVICIOS_CDA.map((x, i) => ({
+        company_id: company.id,
+        name: x.nombre,
+        price: 0,
+        categoria: x.categoria,
+        sort_order: i + 1,
+        created_by: session.profile.id,
+      })),
+    )
+    if (errorServicios) return { ok: false, error: errorServicios.message, slug: company.slug }
+  }
 
   await logAudit({
     action: "create",
