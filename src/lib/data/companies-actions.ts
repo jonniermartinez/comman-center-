@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache"
 import { requireSession } from "@/lib/auth/session"
 import { logAudit } from "@/lib/data/audit"
 import { slugify } from "@/lib/format"
-import { normalizarTipo, type TipoEmpresa } from "@/lib/tipo-empresa"
+import { normalizarTipo, SERVICIOS_CDA, type TipoEmpresa } from "@/lib/tipo-empresa"
 import { esCodigoKpi } from "@/lib/indicadores"
 import { createClient } from "@/lib/supabase/server"
 
@@ -130,7 +130,22 @@ export async function createCompany(
     ),
   ])
 
-  const fallo = [modulos, financiaciones, medios].find((r) => r.error)
+  // Un CDA nace con sus siete servicios; el precio lo fija cada sede al vender.
+  const servicios =
+    normalizarTipo(input.tipo) === "cda"
+      ? await supabase.from("company_products").insert(
+          SERVICIOS_CDA.map((s, i) => ({
+            company_id: company.id,
+            name: s.name,
+            price: 0,
+            is_renovacion: false,
+            sort_order: i + 1,
+            categoria: s.categoria,
+          })),
+        )
+      : { error: null }
+
+  const fallo = [modulos, financiaciones, medios, servicios].find((r) => r.error)
   if (fallo?.error) return { ok: false, error: fallo.error.message, slug: company.slug }
 
   await logAudit({
