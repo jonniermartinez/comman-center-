@@ -44,7 +44,7 @@ import { archiveCompany } from "@/lib/data/companies-actions"
 import { useDb, useIsSuperAdmin, useVisibleCompanies } from "@/lib/store/hooks"
 import { usePeriodo } from "@/lib/store/periodo"
 import type { Company } from "@/lib/store/types"
-import { esAutomotriz } from "@/lib/tipo-empresa"
+import { esAutomotriz, esCda } from "@/lib/tipo-empresa"
 import { cn } from "@/lib/utils"
 
 /**
@@ -63,7 +63,7 @@ const VISTAS: { code: Vista; label: string }[] = [
 
 function grupoDe(c: Pick<Company, "tipo" | "slug">): Exclude<Vista, "general"> {
   if (esAutomotriz(c.tipo)) return "clinica"
-  if (c.slug === "cda-grupo-sport") return "cda"
+  if (esCda(c.tipo) || c.slug === "cda-grupo-sport") return "cda"
   return "escuelas"
 }
 
