@@ -12,6 +12,8 @@
  * filtros, en el servidor.
  */
 
+import type { TipoEmpresa } from "@/lib/tipo-empresa"
+
 export type UserRole = "super_admin" | "coordinador" | "asesor"
 export type UserStatus = "invitado" | "activo" | "inactivo" | "eliminado"
 export type CompanyStatus = "activa" | "archivada"
@@ -68,6 +70,8 @@ export interface Company {
   whatsapp?: string | null
   accent_color: string
   crm_label?: string
+  /** Formato de la empresa: escuela o servicio automotriz (069). */
+  tipo: TipoEmpresa
   /** Hora esperada de entrada. De acá sale el indicador de llegadas tarde. */
   hora_entrada: string
   status: CompanyStatus
