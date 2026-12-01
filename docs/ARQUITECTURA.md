@@ -395,3 +395,9 @@ No hay selector de usuario: quién eres lo decide el token de Supabase.
 petición y manda al login a quien no la tiene; el layout resuelve el perfil y el
 rol en el servidor con `me()`, y las pantallas consumen ese resultado. Ninguna
 pantalla vuelve a preguntar quién eres.
+
+## Tipo de empresa (migración 069)
+
+`companies.tipo` es `escuela` (por defecto) o `servicio_automotriz`. Lo que no sea exactamente `servicio_automotriz` se trata como escuela (`src/lib/tipo-empresa.ts`), así que una escuela nunca cambia de formato por un dato mal cargado. Solo el super admin cambia el tipo (asistente de alta y Configuración).
+
+Servicio automotriz usa: venta propia (`nueva-venta-automotriz.tsx`), ventas y facturación separadas en punto físico y digital (vistas `v_monthly_totals_tipo`, `v_monthly_sales_by_linea`, `v_objective_progress_auto`), ROAS y costo por venta solo con lo digital, y metas por tipo de venta. Las vistas y columnas son aditivas: las de las escuelas no se tocaron. Anulado y reproceso no cuentan en cifras.
