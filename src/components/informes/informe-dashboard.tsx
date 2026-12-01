@@ -67,13 +67,21 @@ export function InformeDashboard({
   empresa,
   periodo,
   datos,
+  automotriz = false,
 }: {
   empresa: string
   periodo: string
   datos: DashboardData
+  /** Empresa de servicio automotriz: presencial y digital por separado, pauta solo digital (069). */
+  automotriz?: boolean
 }) {
   const t = datos.totales
-  const { roas, costoPorVenta } = rentabilidadPauta(t.facturacion, t.ventas, datos.inversionPauta)
+  const auto = automotriz ? datos.automotriz : undefined
+  const { roas, costoPorVenta } = rentabilidadPauta(
+    auto ? auto.digital.facturacion : t.facturacion,
+    auto ? auto.digital.ventas : t.ventas,
+    datos.inversionPauta,
+  )
   const topeEmbudo = Math.max(...datos.embudo.map((p) => p.valor), 1)
   const embudo = datos.embudo.map((p, i) => {
     const anterior = i > 0 ? datos.embudo[i - 1].valor : null
@@ -91,24 +99,35 @@ export function InformeDashboard({
     >
       <Seccion titulo="Resultados del mes">
         <Cifras
-          items={[
-            { label: "Ventas", valor: formatNumber(t.ventas) },
-            { label: "Licencias", valor: formatNumber(t.licencias) },
-            { label: "Renovaciones", valor: formatNumber(t.renovaciones) },
-            { label: "Facturación", valor: pesos(t.facturacion), nota: formatCOP(t.facturacion), destacada: true },
-            {
-              label: "Recaudo",
-              valor: pesos(t.recaudo),
-              nota: t.facturacion ? `${formatPercent(t.recaudo / t.facturacion)} de lo facturado` : formatCOP(t.recaudo),
-              destacada: true,
-            },
-          ]}
+          items={
+            auto
+              ? [
+                  { label: "Ventas · punto físico", valor: formatNumber(auto.presencial.ventas) },
+                  { label: "Ventas · digital", valor: formatNumber(auto.digital.ventas) },
+                  { label: "Facturación · punto físico", valor: pesos(auto.presencial.facturacion), nota: formatCOP(auto.presencial.facturacion), destacada: true },
+                  { label: "Facturación · digital", valor: pesos(auto.digital.facturacion), nota: formatCOP(auto.digital.facturacion), destacada: true },
+                  { label: "Recaudo · punto físico", valor: pesos(auto.presencial.recaudo), nota: formatCOP(auto.presencial.recaudo), destacada: true },
+                  { label: "Recaudo · digital", valor: pesos(auto.digital.recaudo), nota: formatCOP(auto.digital.recaudo), destacada: true },
+                ]
+              : [
+                  { label: "Ventas", valor: formatNumber(t.ventas) },
+                  { label: "Licencias", valor: formatNumber(t.licencias) },
+                  { label: "Renovaciones", valor: formatNumber(t.renovaciones) },
+                  { label: "Facturación", valor: pesos(t.facturacion), nota: formatCOP(t.facturacion), destacada: true },
+                  {
+                    label: "Recaudo",
+                    valor: pesos(t.recaudo),
+                    nota: t.facturacion ? `${formatPercent(t.recaudo / t.facturacion)} de lo facturado` : formatCOP(t.recaudo),
+                    destacada: true,
+                  },
+                ]
+          }
         />
       </Seccion>
 
       <Seccion
         titulo="Rentabilidad de la pauta"
-        nota="ROAS = facturación ÷ invertido en pauta. Costo por venta = invertido ÷ ventas."
+        nota={`ROAS = facturación ÷ invertido en pauta. Costo por venta = invertido ÷ ventas.${auto ? " Solo cuentan las ventas digitales." : ""}`}
       >
         <Cifras
           items={[
@@ -131,7 +150,7 @@ export function InformeDashboard({
         junto={datos.comparativo.length <= 6}
       >
         <Tabla
-          filas={datos.comparativo.map((m) => ({ ...m, ...rentabilidadPauta(m.facturacion, m.ventas, m.invertido) }))}
+          filas={(auto ? auto.comparativoDigital : datos.comparativo).map((m) => ({ ...m, ...rentabilidadPauta(m.facturacion, m.ventas, m.invertido) }))}
           clave={(m) => m.mes}
           columnas={[
             { titulo: "Mes", celda: (m) => monthLabel(m.mes) },
@@ -172,15 +191,15 @@ export function InformeDashboard({
       </Seccion>
 
       <div className="inf-dos inf-junto">
-        <Seccion titulo="Ventas por financiación">
+        <Seccion titulo={auto ? "Ventas por línea de negocio" : "Ventas por financiación"}>
           <Tabla
             filas={datos.porFinanciacion}
             clave={(f, i) => f.financing_code ?? `sin-${i}`}
             vacio="Sin ventas en el mes."
             columnas={[
-              { titulo: "Financiación", celda: (f) => f.financing_name ?? "Sin definir" },
+              { titulo: auto ? "Línea de negocio" : "Financiación", celda: (f) => f.financing_name ?? "Sin definir" },
               { titulo: "Ventas", num: true, celda: (f) => formatNumber(f.ventas) },
-              { titulo: "Lic.", num: true, celda: (f) => formatNumber(f.licencias) },
+              ...(auto ? [] : [{ titulo: "Lic.", num: true, celda: (f: DashboardData["porFinanciacion"][number]) => formatNumber(f.licencias) }]),
               { titulo: "Facturación", num: true, total: true, celda: (f) => formatCOP(f.facturacion) },
             ]}
           />
