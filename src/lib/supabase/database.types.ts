@@ -859,6 +859,7 @@ export type Database = {
         Row: {
           active: boolean
           catalog_code: string | null
+          categoria: string | null
           company_id: string
           created_at: string
           created_by: string | null
@@ -873,6 +874,7 @@ export type Database = {
         Insert: {
           active?: boolean
           catalog_code?: string | null
+          categoria?: string | null
           company_id: string
           created_at?: string
           created_by?: string | null
@@ -887,6 +889,7 @@ export type Database = {
         Update: {
           active?: boolean
           catalog_code?: string | null
+          categoria?: string | null
           company_id?: string
           created_at?: string
           created_by?: string | null
@@ -2896,6 +2899,16 @@ export type Database = {
       }
     }
     Views: {
+      v_cda_totales: {
+        Row: {
+          branch_id: string | null
+          company_id: string | null
+          facturacion: number | null
+          period_month: string | null
+          ventas: number | null
+        }
+        Relationships: []
+      }
       v_branch_monthly: {
         Row: {
           branch_id: string | null
