@@ -15,17 +15,30 @@
 export const TIPOS_EMPRESA = [
   { code: "escuela", name: "Escuela de conducción" },
   { code: "servicio_automotriz", name: "Servicio automotriz" },
+  { code: "cda", name: "Centro de Diagnóstico Automotor" },
 ] as const
 
 export type TipoEmpresa = (typeof TIPOS_EMPRESA)[number]["code"]
 
-/** Lo que no es exactamente `servicio_automotriz` es escuela. */
+/** Lo que no es exactamente `servicio_automotriz` o `cda` es escuela. */
 export function normalizarTipo(tipo: string | null | undefined): TipoEmpresa {
-  return tipo === "servicio_automotriz" ? "servicio_automotriz" : "escuela"
+  if (tipo === "servicio_automotriz") return "servicio_automotriz"
+  if (tipo === "cda") return "cda"
+  return "escuela"
 }
 
 export function esAutomotriz(tipo: string | null | undefined): boolean {
   return normalizarTipo(tipo) === "servicio_automotriz"
+}
+
+/**
+ * Centro de Diagnóstico Automotor: un nicho propio, ni escuela ni servicio
+ * automotriz. La venta se digita a mano (sin Kommo ni cotizador) y el dashboard
+ * muestra solo la facturación y las ventas totales. `esAutomotriz` sigue siendo
+ * solo de la clínica: un CDA nunca entra por esa rama.
+ */
+export function esCda(tipo: string | null | undefined): boolean {
+  return normalizarTipo(tipo) === "cda"
 }
 
 export function nombreDeTipo(tipo: string | null | undefined): string {
@@ -127,4 +140,31 @@ export const MEDIOS_PAGO_AUTOMOTRIZ = [
   "transferencia",
   "sistecredito",
   "addi",
+] as const
+
+/** Estados de una venta de CDA: el servicio se presta en el momento o se anula. */
+export const ESTADOS_CDA = ["en_proceso", "anulado"] as const
+
+/** Medios de pago de un CDA (los activa la migración 071). */
+export const MEDIOS_PAGO_CDA = [
+  "efectivo",
+  "tarjeta",
+  "transferencia",
+  "brilla",
+  "addi",
+  "sistecredito",
+] as const
+
+/**
+ * Servicios que vende un CDA. Cada sede fija su precio al venderlos; acá solo
+ * se nombran. `categoria` agrupa el SOAT aparte de la técnico-mecánica.
+ */
+export const SERVICIOS_CDA = [
+  { name: "Técnico-mecánica de vehículos livianos", categoria: "tecnico_mecanica" },
+  { name: "Técnico-mecánica de servicio público", categoria: "tecnico_mecanica" },
+  { name: "Técnico-mecánica de vehículos pesados", categoria: "tecnico_mecanica" },
+  { name: "Técnico-mecánica de moto", categoria: "tecnico_mecanica" },
+  { name: "Revisión de vehículos eléctricos", categoria: "tecnico_mecanica" },
+  { name: "Revisión de vehículos de enseñanza", categoria: "tecnico_mecanica" },
+  { name: "SOAT", categoria: "soat" },
 ] as const
