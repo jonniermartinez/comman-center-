@@ -5,6 +5,7 @@ import {
   NuevaVentaAutomotriz,
   type VentaAutomotrizExistente,
 } from "@/components/captura/nueva-venta-automotriz"
+import { NuevaVentaCda, type VentaCdaExistente } from "@/components/captura/nueva-venta-cda"
 import { ArchivarRegistro } from "@/components/registros/archivar-registro"
 import { AlertaSeguimiento } from "@/components/ventas/alerta-seguimiento"
 import { ExportarExcel } from "@/components/exportar-excel"
@@ -24,7 +25,7 @@ import {
 import { construirHref, getCompanyContext, nombreDe } from "@/lib/data/company"
 import { leerFiltros, listSales, totalesVentas, ventasPorRecontactar } from "@/lib/data/records"
 import { formatCOP, formatDate, todayISO } from "@/lib/format"
-import { esAutomotriz } from "@/lib/tipo-empresa"
+import { esAutomotriz, esCda } from "@/lib/tipo-empresa"
 import { enlaceWhatsApp } from "@/lib/whatsapp"
 
 /**
@@ -48,11 +49,12 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
   // filtro, no sobre la página que se está viendo.
   const hoy = todayISO()
   const automotriz = esAutomotriz(company.tipo)
+  const cda = esCda(company.tipo)
   const [pagina, totales, porRecontactar] = await Promise.all([
     listSales(company.id, filtros),
     totalesVentas(company.id, filtros),
     // El seguimiento a 85 días es de las escuelas (certificar la licencia).
-    automotriz ? Promise.resolve(0) : ventasPorRecontactar(company.id, filtros, hoy),
+    automotriz || cda ? Promise.resolve(0) : ventasPorRecontactar(company.id, filtros, hoy),
   ])
 
   const sede = (id: string) => company.branches.find((b) => b.id === id)?.name ?? "—"
@@ -64,14 +66,27 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
     <RecordsScaffold
       title="Ventas"
       description={
-        automotriz
+        cda
+          ? `Servicios vendidos por ${company.name}. Cada fila es un servicio, con su cliente, su valor y su saldo.`
+          : automotriz
           ? `Servicios vendidos por ${company.name}. Cada fila es una venta, con su cliente, su vehículo, su valor y su saldo.`
           : `Créditos vendidos por ${company.name}. Cada fila es una licencia financiada, con su cliente, su valor y su saldo.`
       }
       actions={
         <>
           <ExportarExcel />
-          {automotriz ? (
+          {cda ? (
+            <NuevaVentaCda
+              companyId={company.id}
+              branches={company.branches}
+              staff={company.staff}
+              productosEmpresa={company.productosEmpresa}
+              tiposId={company.tiposId}
+              estados={company.estados}
+              canManage={company.canManage}
+              myStaffId={company.myStaffId}
+            />
+          ) : automotriz ? (
             <NuevaVentaAutomotriz
               companyId={company.id}
               branches={company.branches}
@@ -118,7 +133,16 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
         <StatStrip
           className="mb-4"
           items={
-            automotriz
+            cda
+              ? [
+                  { label: "Ventas", value: pagina.total, unit: "cantidad" },
+                  // En un CDA cada venta es un servicio: acá van los servicios, no las licencias.
+                  { label: "Servicios", value: Math.round(totales.licencias), unit: "cantidad" },
+                  { label: "Facturación", value: totales.facturacion, unit: "moneda" },
+                  { label: "Recaudado", value: totales.recaudo, unit: "moneda" },
+                  { label: "Saldo", value: totales.saldo, unit: "moneda" },
+                ]
+              : automotriz
               ? [
                   { label: "Ventas", value: pagina.total, unit: "cantidad" },
                   { label: "Facturación", value: totales.facturacion, unit: "moneda" },
@@ -159,9 +183,15 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
           <TableRow>
             <TableHead className="w-28">Fecha</TableHead>
             <TableHead>Cliente</TableHead>
-            <TableHead className="w-24">{automotriz ? "Servicio" : "Producto"}</TableHead>
-            <TableHead className="w-28">{automotriz ? "Vehículo" : "Financiación"}</TableHead>
-            <TableHead className="w-32">{automotriz ? "Tipo de venta" : "Tráfico"}</TableHead>
+            <TableHead className="w-24">{automotriz || cda ? "Servicio" : "Producto"}</TableHead>
+            {cda ? (
+              <TableHead className="w-24">Placa</TableHead>
+            ) : (
+              <>
+                <TableHead className="w-28">{automotriz ? "Vehículo" : "Financiación"}</TableHead>
+                <TableHead className="w-32">{automotriz ? "Tipo de venta" : "Tráfico"}</TableHead>
+              </>
+            )}
             <TableHead>Responsable</TableHead>
             <TableHead className="w-28">Estado</TableHead>
             <TableHead className="text-right">Valor</TableHead>
@@ -200,7 +230,9 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
                 {nombreDeProducto(v.company_product_id) ??
                   nombreDe(company.productos, v.product_code)}
               </TableCell>
-              {automotriz ? (
+              {cda ? (
+                <TableCell className="text-sm tabular-nums">{v.placa ?? "—"}</TableCell>
+              ) : automotriz ? (
                 <>
                   <TableCell className="text-sm">
                     <p className="max-w-40 truncate">
@@ -237,7 +269,7 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
                   >
                     {nombreDe(company.estados, v.state_code)}
                   </Badge>
-                  {!automotriz && (
+                  {!automotriz && !cda && (
                     <AlertaSeguimiento
                       fecha={v.report_date}
                       estado={v.state_code}
@@ -270,7 +302,19 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
                     solo del super admin. */}
                 {company.puedeEditarVentas && (
                   <div className="flex justify-end">
-                    {automotriz ? (
+                    {cda ? (
+                      <NuevaVentaCda
+                        companyId={company.id}
+                        branches={company.branches}
+                        staff={company.staff}
+                        productosEmpresa={company.productosEmpresa}
+                        tiposId={company.tiposId}
+                        estados={company.estados}
+                        canManage={company.canManage}
+                        myStaffId={company.myStaffId}
+                        registro={v as unknown as VentaCdaExistente}
+                      />
+                    ) : automotriz ? (
                       <NuevaVentaAutomotriz
                         companyId={company.id}
                         branches={company.branches}
@@ -318,7 +362,7 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
             </TableRow>
           ))}
 
-          {pagina.rows.length === 0 && <EmptyRow colSpan={11} filtrando={filtrando} />}
+          {pagina.rows.length === 0 && <EmptyRow colSpan={cda ? 10 : 11} filtrando={filtrando} />}
         </TableBody>
       </Table>
     </RecordsScaffold>
