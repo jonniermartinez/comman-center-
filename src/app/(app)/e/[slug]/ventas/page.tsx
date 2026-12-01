@@ -5,6 +5,7 @@ import {
   NuevaVentaAutomotriz,
   type VentaAutomotrizExistente,
 } from "@/components/captura/nueva-venta-automotriz"
+import { NuevaVentaCda, type VentaCdaExistente } from "@/components/captura/nueva-venta-cda"
 import { ArchivarRegistro } from "@/components/registros/archivar-registro"
 import { AlertaSeguimiento } from "@/components/ventas/alerta-seguimiento"
 import { ExportarExcel } from "@/components/exportar-excel"
@@ -21,10 +22,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { loadCatalogoCda } from "@/lib/data/cda"
 import { construirHref, getCompanyContext, nombreDe } from "@/lib/data/company"
 import { leerFiltros, listSales, totalesVentas, ventasPorRecontactar } from "@/lib/data/records"
 import { formatCOP, formatDate, todayISO } from "@/lib/format"
-import { esAutomotriz } from "@/lib/tipo-empresa"
+import { esAutomotriz, esCda } from "@/lib/tipo-empresa"
 import { enlaceWhatsApp } from "@/lib/whatsapp"
 
 /**
@@ -47,7 +49,11 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
   // Cuántas ventas piden recontacto: se cuenta sobre todo lo que alcanza el
   // filtro, no sobre la página que se está viendo.
   const hoy = todayISO()
-  const automotriz = esAutomotriz(company.tipo)
+  const cda = esCda(company.tipo)
+  // CDA y servicio automotriz comparten el formato de servicio (sin licencias
+  // ni seguimiento a 85 días); cada uno conserva su formulario.
+  const automotriz = esAutomotriz(company.tipo) || cda
+  const catalogoCda = cda ? await loadCatalogoCda(company.id) : null
   const [pagina, totales, porRecontactar] = await Promise.all([
     listSales(company.id, filtros),
     totalesVentas(company.id, filtros),
@@ -56,22 +62,41 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
   ])
 
   const sede = (id: string) => company.branches.find((b) => b.id === id)?.name ?? "—"
-  const nombreDeProducto = (id: string | null) =>
-    id ? (company.productosEmpresa.find((p) => p.id === id)?.name ?? null) : null
+  const nombreDeProducto = (id: string | null, comboId?: string | null) =>
+    comboId
+      ? (catalogoCda?.combos.find((c) => c.id === comboId)?.name ?? "Combo")
+      : id
+        ? (company.productosEmpresa.find((p) => p.id === id)?.name ?? null)
+        : null
   const filtrando = Object.values(sp).some((v) => typeof v === "string" && v)
 
   return (
     <RecordsScaffold
       title="Ventas"
       description={
-        automotriz
+        cda
+          ? `Servicios y combos vendidos por ${company.name}. Cada fila es una venta, con su cliente, su placa, su valor y su saldo.`
+          : automotriz
           ? `Servicios vendidos por ${company.name}. Cada fila es una venta, con su cliente, su vehículo, su valor y su saldo.`
           : `Créditos vendidos por ${company.name}. Cada fila es una licencia financiada, con su cliente, su valor y su saldo.`
       }
       actions={
         <>
           <ExportarExcel />
-          {automotriz ? (
+          {cda && catalogoCda ? (
+            <NuevaVentaCda
+              companyId={company.id}
+              branches={company.branches}
+              staff={company.staff}
+              catalogo={catalogoCda}
+              tiposId={company.tiposId}
+              estados={company.estados}
+              traficos={company.traficos}
+              canales={company.canales}
+              canManage={company.canManage}
+              myStaffId={company.myStaffId}
+            />
+          ) : automotriz ? (
             <NuevaVentaAutomotriz
               companyId={company.id}
               branches={company.branches}
@@ -161,7 +186,7 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
             <TableHead>Cliente</TableHead>
             <TableHead className="w-24">{automotriz ? "Servicio" : "Producto"}</TableHead>
             <TableHead className="w-28">{automotriz ? "Vehículo" : "Financiación"}</TableHead>
-            <TableHead className="w-32">{automotriz ? "Tipo de venta" : "Tráfico"}</TableHead>
+            <TableHead className="w-32">{automotriz && !cda ? "Tipo de venta" : "Tráfico"}</TableHead>
             <TableHead>Responsable</TableHead>
             <TableHead className="w-28">Estado</TableHead>
             <TableHead className="text-right">Valor</TableHead>
@@ -197,7 +222,7 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
                 )}
               </TableCell>
               <TableCell className="text-sm">
-                {nombreDeProducto(v.company_product_id) ??
+                {nombreDeProducto(v.company_product_id, v.combo_id) ??
                   nombreDe(company.productos, v.product_code)}
               </TableCell>
               {automotriz ? (
@@ -213,7 +238,11 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
                     )}
                   </TableCell>
                   <TableCell className="text-sm">
-                    {nombreDe(company.tiposVenta, v.sale_type_code)}
+                    {cda
+                      ? v.traffic_code
+                        ? nombreDe(company.traficos, v.traffic_code)
+                        : "—"
+                      : nombreDe(company.tiposVenta, v.sale_type_code)}
                   </TableCell>
                 </>
               ) : (
@@ -270,7 +299,21 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
                     solo del super admin. */}
                 {company.puedeEditarVentas && (
                   <div className="flex justify-end">
-                    {automotriz ? (
+                    {cda && catalogoCda ? (
+                      <NuevaVentaCda
+                        companyId={company.id}
+                        branches={company.branches}
+                        staff={company.staff}
+                        catalogo={catalogoCda}
+                        tiposId={company.tiposId}
+                        estados={company.estados}
+                        traficos={company.traficos}
+                        canales={company.canales}
+                        canManage={company.canManage}
+                        myStaffId={company.myStaffId}
+                        registro={v as unknown as VentaCdaExistente}
+                      />
+                    ) : automotriz ? (
                       <NuevaVentaAutomotriz
                         companyId={company.id}
                         branches={company.branches}
