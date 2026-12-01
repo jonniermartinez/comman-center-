@@ -45,6 +45,27 @@ import { useDb, useIsSuperAdmin, useVisibleCompanies } from "@/lib/store/hooks"
 import { usePeriodo } from "@/lib/store/periodo"
 import type { Company } from "@/lib/store/types"
 import { esAutomotriz } from "@/lib/tipo-empresa"
+import { cn } from "@/lib/utils"
+
+/**
+ * Los grupos con que se mira la lista y la franja de totales. Escuelas es el
+ * de siempre; la clínica y el CDA van aparte para que sus cifras no se mezclen
+ * con las de las escuelas. "General" suma todo.
+ */
+type Vista = "escuelas" | "clinica" | "cda" | "general"
+
+const VISTAS: { code: Vista; label: string }[] = [
+  { code: "escuelas", label: "Escuelas" },
+  { code: "clinica", label: "Clínica del Rayón" },
+  { code: "cda", label: "CDA Grupo Sport" },
+  { code: "general", label: "General" },
+]
+
+function grupoDe(c: Pick<Company, "tipo" | "slug">): Exclude<Vista, "general"> {
+  if (esAutomotriz(c.tipo)) return "clinica"
+  if (c.slug === "cda-grupo-sport") return "cda"
+  return "escuelas"
+}
 
 /**
  * Home del super admin: una tarjeta por empresa cliente con su avance del mes
@@ -55,7 +76,9 @@ export default function EmpresasPage() {
   const db = useDb()
   const isSuperAdmin = useIsSuperAdmin()
   const [showArchived, setShowArchived] = useState(false)
-  const companies = useVisibleCompanies(showArchived)
+  const todas = useVisibleCompanies(showArchived)
+  const [vista, setVista] = useState<Vista>("escuelas")
+  const companies = todas.filter((c) => vista === "general" || grupoDe(c) === vista)
 
   const today = todayISO()
   // El mes lo manda el filtro de la barra superior, común a toda la aplicación.
@@ -114,40 +137,62 @@ export default function EmpresasPage() {
         }
       />
 
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Qué empresas ver">
+        {VISTAS.map((v) => (
+          <button
+            key={v.code}
+            type="button"
+            role="tab"
+            aria-selected={vista === v.code}
+            onClick={() => setVista(v.code)}
+            className={cn(
+              "rounded-md border px-3 py-1.5 text-sm transition",
+              vista === v.code ? "border-foreground bg-muted font-medium" : "hover:bg-muted/50",
+            )}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+
       <StatStrip
         className="mb-6"
-        items={[
+        items={vista === "clinica" ? [
+          { label: "Servicios vendidos del mes", value: consolidado.ventas, icon: TrendingUp, hint: "Clínica del Rayón" },
+          { label: "Facturación del mes", value: consolidado.facturacion, unit: "moneda", icon: Building2, hint: "Clínica del Rayón" },
+          { label: "Recaudo del mes", value: consolidado.recaudo, unit: "moneda", icon: Building2, hint: "Clínica del Rayón" },
+        ] : [
           {
             label: "Ventas del mes",
             value: consolidado.ventas,
             icon: TrendingUp,
-            hint: "Todas las empresas",
+            hint: hintDe(vista),
           },
           {
             label: "Renovaciones del mes",
             value: consolidado.renovaciones,
             icon: RefreshCw,
-            hint: "Todas las empresas",
+            hint: hintDe(vista),
           },
           {
             label: "Licencias del mes",
             value: consolidado.licencias,
             icon: Receipt,
-            hint: "Todas las empresas",
+            hint: hintDe(vista),
           },
           {
             label: "Facturación del mes",
             value: consolidado.facturacion,
             unit: "moneda",
             icon: Building2,
-            hint: "Todas las empresas",
+            hint: hintDe(vista),
           },
           {
             label: "Recaudo del mes",
             value: consolidado.recaudo,
             unit: "moneda",
             icon: Building2,
-            hint: "Todas las empresas",
+            hint: hintDe(vista),
           },
         ]}
       />
@@ -179,6 +224,10 @@ export default function EmpresasPage() {
       </section>
     </>
   )
+}
+
+function hintDe(vista: Vista) {
+  return vista === "escuelas" ? "Escuelas" : vista === "cda" ? "CDA Grupo Sport" : "Todas las empresas"
 }
 
 function CompanyCard({
