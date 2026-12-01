@@ -1,6 +1,5 @@
 import type { NextRequest } from "next/server"
 
-import { loadCatalogoCda } from "@/lib/data/cda"
 import { getCompanyContext, nombreDe } from "@/lib/data/company"
 import { descargaXlsx, encabezadoDe } from "@/lib/data/exportar"
 import { allSales, leerFiltros } from "@/lib/data/records"
@@ -21,7 +20,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 
   const automotriz = esAutomotriz(company.tipo)
   const cda = esCda(company.tipo)
-  const combos = cda ? (await loadCatalogoCda(company.id)).combos : []
   const filtros = leerFiltros(Object.fromEntries(req.nextUrl.searchParams))
   const { rows, truncado } = await allSales(company.id, filtros)
 
@@ -77,20 +75,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
         { fecha: v.report_date },
         sede(v.branch_id),
         v.responsable_nombre,
-        catalogo(company.estados, v.state_code),
-        v.licencia_id,
         v.licencia_nombre,
+        v.licencia_id,
         v.licencia_celular,
         v.placa,
-        v.combo_id
-          ? (combos.find((c) => c.id === v.combo_id)?.name ?? "Combo")
-          : producto(v.company_product_id, v.product_code),
-        v.combo_id ? "Combo" : "Servicio",
-        catalogo(company.traficos, v.traffic_code),
-        catalogo(company.canales, v.channel_code),
+        producto(v.company_product_id, v.product_code),
         { pesos: Number(v.valor_final) },
         { pesos: Number(v.recaudo) },
         { pesos: Number(v.saldo) },
+        catalogo(company.estados, v.state_code),
         v.observacion,
       ]) : automotriz ? rows.map((v) => [
         { fecha: v.report_date },
@@ -188,22 +181,19 @@ const columnasAutomotriz = [
   { titulo: "Observación", ancho: 40 },
 ]
 
-/** Las columnas de la venta de un CDA (070). */
+/** Las columnas de la venta de un CDA: un servicio por fila. */
 const columnasCda = [
   { titulo: "Fecha", ancho: 12 },
   { titulo: "Sede", ancho: 22 },
   { titulo: "Responsable", ancho: 24 },
-  { titulo: "Estado", ancho: 14 },
-  { titulo: "Documento", ancho: 16 },
   { titulo: "Cliente", ancho: 30 },
+  { titulo: "Documento", ancho: 16 },
   { titulo: "Celular", ancho: 14 },
   { titulo: "Placa", ancho: 10 },
-  { titulo: "Servicio o combo", ancho: 36 },
-  { titulo: "Clase", ancho: 10 },
-  { titulo: "Origen del tráfico", ancho: 20 },
-  { titulo: "Canal", ancho: 14 },
+  { titulo: "Servicio", ancho: 36 },
   { titulo: "Valor", ancho: 14 },
   { titulo: "Recaudo", ancho: 14 },
   { titulo: "Saldo", ancho: 14 },
+  { titulo: "Estado", ancho: 14 },
   { titulo: "Observación", ancho: 40 },
 ]

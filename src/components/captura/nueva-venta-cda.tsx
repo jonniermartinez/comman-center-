@@ -18,7 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import type { CatalogoCda } from "@/lib/cda"
+import type { ProductoVendible } from "@/lib/data/company"
 import { saveSale } from "@/lib/data/records-actions"
 import { formatCOP, todayISO } from "@/lib/format"
 
@@ -35,10 +35,7 @@ export interface VentaCdaExistente {
   staff_id: string | null
   ref_credito: string | null
   company_product_id: string | null
-  combo_id: string | null
   state_code: string | null
-  traffic_code: string | null
-  channel_code: string | null
   licencia_tipo_id: string | null
   licencia_nombre: string | null
   licencia_id: string | null
@@ -50,25 +47,20 @@ export interface VentaCdaExistente {
 }
 
 /**
- * Alta de una venta de CDA: un servicio o un combo, en una sede.
+ * Alta de una venta de un Centro de Diagnóstico Automotor (CDA).
  *
- * Es el formulario de las empresas de tipo `cda`; las escuelas y la clínica
- * siguen con el suyo. El valor se ofrece con el precio que ese servicio o
- * combo tiene en la sede elegida y se puede corregir, porque el valor de la
- * venta es el que se cobró. El recaudo no se digita: sale de los pagos, que
- * van en su módulo, y de ahí salen el saldo y el recaudo del dashboard.
- *
- * El origen del tráfico y el canal son los mismos catálogos de las escuelas.
+ * Los comerciales la digitan a mano: no llega de Kommo ni de un cotizador. Una
+ * venta es un servicio —técnico-mecánica, revisión o SOAT— con su cliente, su
+ * placa y su valor. Lo que no se digita: el recaudo y el saldo, que salen de
+ * los pagos y van en su módulo con los medios de pago del CDA.
  */
 export function NuevaVentaCda({
   companyId,
   branches,
   staff,
-  catalogo,
+  productosEmpresa,
   tiposId,
   estados,
-  traficos,
-  canales,
   canManage,
   myStaffId,
   registro,
@@ -76,11 +68,9 @@ export function NuevaVentaCda({
   companyId: string
   branches: { id: string; name: string; is_primary: boolean }[]
   staff: { id: string; full_name: string }[]
-  catalogo: CatalogoCda
+  productosEmpresa: ProductoVendible[]
   tiposId: Catalogo[]
   estados: Catalogo[]
-  traficos: Catalogo[]
-  canales: Catalogo[]
   /** Quien administra registra a nombre de cualquiera; el comercial, lo suyo. */
   canManage: boolean
   myStaffId: string | null
@@ -98,58 +88,28 @@ export function NuevaVentaCda({
   const [staffId, setStaffId] = useState(registro?.staff_id ?? myStaffId ?? "")
   const [estado, setEstado] = useState(registro?.state_code ?? "en_proceso")
 
-  const [esCombo, setEsCombo] = useState(!!registro?.combo_id)
-  const [servicioId, setServicioId] = useState(registro?.company_product_id ?? "")
-  const [comboId, setComboId] = useState(registro?.combo_id ?? "")
-
   const [tipoDoc, setTipoDoc] = useState(registro?.licencia_tipo_id ?? "cc")
   const [documento, setDocumento] = useState(registro?.licencia_id ?? "")
   const [nombre, setNombre] = useState(registro?.licencia_nombre ?? "")
   const [celular, setCelular] = useState(registro?.licencia_celular ?? "")
   const [placa, setPlaca] = useState(registro?.placa ?? "")
 
-  const [trafico, setTrafico] = useState(registro?.traffic_code ?? "")
-  const [canal, setCanal] = useState(registro?.channel_code ?? "")
-  const [observacion, setObservacion] = useState(registro?.observacion ?? "")
-
-  // El valor sigue al precio de la sede mientras nadie lo haya corregido.
+  const [productoId, setProductoId] = useState(registro?.company_product_id ?? "")
   const [valor, setValor] = useState(Number(registro?.valor_final ?? 0))
-  const [valorTocado, setValorTocado] = useState(editando)
+  const [observacion, setObservacion] = useState(registro?.observacion ?? "")
   const [pendiente, startTransition] = useTransition()
 
-  const servicios = catalogo.servicios.filter((s) => s.active || s.id === servicioId)
-  const combos = catalogo.combos.filter((c) => c.active || c.id === comboId)
-
-  function precioDe(sede: string, combo: boolean, servicio: string, comboElegido: string) {
-    return combo
-      ? (catalogo.combos.find((c) => c.id === comboElegido)?.precios[sede] ?? 0)
-      : (catalogo.servicios.find((s) => s.id === servicio)?.precios[sede] ?? 0)
-  }
-  /** Recalcula el valor sugerido con lo que acaba de cambiar. */
-  function sugerir(next: { sede?: string; combo?: boolean; servicio?: string; comboElegido?: string }) {
-    if (valorTocado) return
-    setValor(
-      precioDe(
-        next.sede ?? branchId,
-        next.combo ?? esCombo,
-        next.servicio ?? servicioId,
-        next.comboElegido ?? comboId,
-      ),
-    )
-  }
-
-  const saldo = valor - Number(registro?.recaudo ?? 0)
+  const recaudado = Number(registro?.recaudo ?? 0)
+  // Sin piso en cero: un saldo negativo es un sobrepago y hay que verlo.
+  const saldo = valor - recaudado
   const persona = staff.find((s) => s.id === staffId)
 
   const faltantes = [
     !staffId && "el responsable",
     !fecha && "la fecha",
     nombre.trim().length < 3 && "el nombre del cliente",
-    !celular.trim() && "el celular",
-    !placa.trim() && "la placa",
-    (esCombo ? !comboId : !servicioId) && (esCombo ? "el combo" : "el servicio"),
-    !trafico && "el origen del tráfico",
-    valor <= 0 && "el valor de la venta",
+    !productoId && "el servicio",
+    valor <= 0 && "el valor",
   ].filter(Boolean) as string[]
   const valido = !!branchId && fecha <= hoy && faltantes.length === 0
 
@@ -173,7 +133,7 @@ export function NuevaVentaCda({
         <DialogHeader>
           <DialogTitle>{editando ? "Editar venta" : "Nueva venta"}</DialogTitle>
           <DialogDescription>
-            Un servicio o un combo vendido: el cliente, su vehículo y cuánto cuesta.
+            Un servicio vendido: el cliente, su placa, qué servicio se le presta y cuánto vale.
           </DialogDescription>
         </DialogHeader>
 
@@ -193,10 +153,7 @@ export function NuevaVentaCda({
               id="sede"
               label="Sede"
               value={branchId}
-              onChange={(v) => {
-                setBranchId(v)
-                sugerir({ sede: v })
-              }}
+              onChange={setBranchId}
               options={branches.map((b) => ({ value: b.id, label: b.name }))}
             />
             {canManage ? (
@@ -223,197 +180,139 @@ export function NuevaVentaCda({
             />
           </div>
 
-          <fieldset className="space-y-3 rounded-lg border p-4">
-            <legend className="px-1 text-sm font-medium">Qué se vendió</legend>
-            <div className="flex gap-2" role="radiogroup" aria-label="Servicio o combo">
-              {[
-                { combo: false, label: "Un servicio" },
-                { combo: true, label: "Un combo" },
-              ].map((o) => (
-                <Button
-                  key={o.label}
-                  type="button"
-                  role="radio"
-                  aria-checked={esCombo === o.combo}
-                  variant={esCombo === o.combo ? "default" : "outline"}
-                  onClick={() => {
-                    setEsCombo(o.combo)
-                    sugerir({ combo: o.combo })
-                  }}
-                >
-                  {o.label}
-                </Button>
-              ))}
-            </div>
-            {esCombo ? (
-              <CampoSelect
-                id="combo"
-                label="Combo"
-                value={comboId}
-                onChange={(v) => {
-                  setComboId(v)
-                  sugerir({ comboElegido: v })
-                }}
-                vacio="Elegir…"
-                options={combos.map((c) => ({
-                  value: c.id,
-                  label: `${c.name}${c.precios[branchId] ? ` · ${formatCOP(c.precios[branchId])}` : ""}`,
-                }))}
-              />
-            ) : (
-              <CampoSelect
-                id="servicio"
-                label="Servicio"
-                value={servicioId}
-                onChange={(v) => {
-                  setServicioId(v)
-                  sugerir({ servicio: v })
-                }}
-                vacio="Elegir…"
-                options={servicios.map((s) => ({
-                  value: s.id,
-                  label: `${s.name}${s.precios[branchId] ? ` · ${formatCOP(s.precios[branchId])}` : ""}`,
-                }))}
-              />
-            )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <CampoSelect
+              id="servicio"
+              label="Servicio"
+              value={productoId}
+              onChange={(v) => {
+                setProductoId(v)
+                // Si el servicio trae precio se ofrece ese; si no, se digita.
+                const elegido = productosEmpresa.find((p) => p.id === v)
+                if (elegido && elegido.price > 0 && valor === 0) setValor(elegido.price)
+              }}
+              vacio="Elegir…"
+              options={productosEmpresa.map((p) => ({ value: p.id, label: p.name }))}
+            />
             <div className="min-w-0 space-y-2">
-              <Label htmlFor="valor">Valor de la venta</Label>
-              <MoneyInput
-                id="valor"
-                value={valor}
-                onValueChange={(v) => {
-                  setValor(v)
-                  setValorTocado(true)
-                }}
-              />
-              <p className="text-xs text-muted-foreground">
-                Se ofrece el precio de la sede; si se cobró otro valor, se corrige acá.
-              </p>
+              <Label htmlFor="valor">Valor del servicio</Label>
+              <MoneyInput id="valor" value={valor} onValueChange={setValor} />
             </div>
-          </fieldset>
+          </div>
 
-          <fieldset className="space-y-3 rounded-lg border p-4">
-            <legend className="px-1 text-sm font-medium">Cliente y vehículo</legend>
-            <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-4">
+            <CampoTexto
+              id="nombre"
+              label="Cliente"
+              value={nombre}
+              onChange={setNombre}
+              placeholder="Nombre completo"
+            />
+            <div className="grid gap-4 sm:grid-cols-[7rem_1fr_1fr_1fr]">
               <CampoSelect
                 id="tipo-doc"
-                label="Tipo de documento"
+                label="Tipo ID"
                 value={tipoDoc}
                 onChange={setTipoDoc}
                 options={tiposId.map((t) => ({ value: t.code, label: t.name }))}
               />
-              <CampoTexto id="documento" label="Documento" value={documento} onChange={setDocumento} />
-              <CampoTexto id="nombre" label="Nombre del cliente" value={nombre} onChange={setNombre} />
+              <CampoTexto
+                id="documento"
+                label="Identificación"
+                value={documento}
+                onChange={setDocumento}
+              />
               <CampoTexto id="celular" label="Celular" value={celular} onChange={setCelular} />
               <CampoTexto
                 id="placa"
                 label="Placa"
                 value={placa}
                 onChange={(v) => setPlaca(v.toUpperCase())}
-                placeholder="ABC123"
               />
             </div>
-          </fieldset>
+          </div>
 
-          <fieldset className="space-y-3 rounded-lg border p-4">
-            <legend className="px-1 text-sm font-medium">Origen de la venta</legend>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <CampoSelect
-                id="trafico"
-                label="Origen del tráfico"
-                value={trafico}
-                onChange={setTrafico}
-                vacio="Elegir…"
-                options={traficos.map((t) => ({ value: t.code, label: t.name }))}
-              />
-              <CampoSelect
-                id="canal"
-                label="Canal"
-                value={canal}
-                onChange={setCanal}
-                vacio="Sin canal"
-                options={canales.map((c) => ({ value: c.code, label: c.name }))}
-              />
-            </div>
-            <div className="min-w-0 space-y-2">
-              <Label htmlFor="observacion">Observación</Label>
-              <Textarea
-                id="observacion"
-                value={observacion}
-                onChange={(e) => setObservacion(e.target.value)}
-                rows={2}
-              />
-            </div>
-          </fieldset>
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor="observacion">Observación</Label>
+            <Textarea
+              id="observacion"
+              value={observacion}
+              onChange={(e) => setObservacion(e.target.value)}
+              placeholder="Opcional."
+              rows={3}
+            />
+          </div>
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-            <div className="text-sm">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-t pt-4">
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+            <div>
               <p className="text-xs text-muted-foreground">Valor</p>
-              <p className="font-medium tabular-nums">{formatCOP(valor)}</p>
-              {editando && (
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  Recaudado {formatCOP(Number(registro?.recaudo ?? 0))} · saldo {formatCOP(saldo)}
-                </p>
-              )}
+              <p className="text-xl font-semibold tabular-nums">{formatCOP(valor)}</p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => setOpen(false)}>
-                Cancelar
-              </Button>
-              <Button
-                disabled={!valido || pendiente}
-                title={faltantes.length ? `Falta ${faltantes.join(", ")}` : undefined}
-                onClick={() =>
-                  startTransition(async () => {
-                    const r = await saveSale({
-                      id: registro?.id,
-                      company_id: companyId,
-                      branch_id: branchId,
-                      report_date: fecha,
-                      staff_id: valorOpcional(staffId),
-                      responsable_nombre: persona?.full_name ?? null,
-                      ref_credito:
-                        registro?.ref_credito ??
-                        (documento.trim() ? `${documento.trim()} - ${fecha}` : null),
-                      company_product_id: esCombo ? null : valorOpcional(servicioId),
-                      combo_id: esCombo ? valorOpcional(comboId) : null,
-                      state_code: valorOpcional(estado),
-                      traffic_code: valorOpcional(trafico),
-                      channel_code: valorOpcional(canal),
-                      licencia_tipo_id: valorOpcional(tipoDoc),
-                      licencia_id: documento.trim() || null,
-                      licencia_nombre: nombre.trim(),
-                      licencia_celular: celular.trim() || null,
-                      // El cliente es quien compra y quien paga: no hay titular
-                      // de crédito aparte.
-                      credito_tipo_id: valorOpcional(tipoDoc),
-                      credito_id: documento.trim() || null,
-                      credito_nombre: nombre.trim(),
-                      credito_celular: celular.trim() || null,
-                      valor_inicial: valor,
-                      adicion: 0,
-                      descuento: 0,
-                      valor_final: valor,
-                      // No hay licencias: una venta es un servicio o un combo.
-                      cantidad_final: 1,
-                      placa: placa.trim() || null,
-                      observacion: observacion.trim() || null,
-                    })
-                    if (!r.ok) {
-                      toast.error(r.error ?? "No se pudo guardar la venta.")
-                      return
-                    }
-                    toast.success(editando ? "Venta actualizada" : "Venta registrada", {
-                      description: `${nombre} · ${formatCOP(valor)}`,
-                    })
-                    setOpen(false)
+            <div>
+              <p className="text-xs text-muted-foreground">Recaudo</p>
+              <p className="font-medium tabular-nums">{formatCOP(recaudado)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Saldo</p>
+              <p className="font-medium tabular-nums">{formatCOP(saldo)}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={!valido || pendiente}
+              title={faltantes.length ? `Falta ${faltantes.join(", ")}` : undefined}
+              onClick={() =>
+                startTransition(async () => {
+                  const r = await saveSale({
+                    id: registro?.id,
+                    company_id: companyId,
+                    branch_id: branchId,
+                    report_date: fecha,
+                    staff_id: valorOpcional(staffId),
+                    responsable_nombre: persona?.full_name ?? null,
+                    ref_credito:
+                      registro?.ref_credito ??
+                      (documento.trim() ? `${documento.trim()} - ${fecha}` : null),
+                    company_product_id: valorOpcional(productoId),
+                    state_code: valorOpcional(estado),
+                    licencia_tipo_id: valorOpcional(tipoDoc),
+                    licencia_id: documento.trim() || null,
+                    licencia_nombre: nombre.trim(),
+                    licencia_celular: celular.trim() || null,
+                    // El cliente es quien compra y quien paga.
+                    credito_tipo_id: valorOpcional(tipoDoc),
+                    credito_id: documento.trim() || null,
+                    credito_nombre: nombre.trim(),
+                    credito_celular: celular.trim() || null,
+                    valor_inicial: valor,
+                    adicion: 0,
+                    descuento: 0,
+                    valor_final: valor,
+                    // Una venta es un servicio.
+                    cantidad_final: 1,
+                    observacion: observacion.trim() || null,
+                    placa: placa.trim() || null,
                   })
-                }
-              >
-                <Save className="size-4" />
-                {pendiente ? "Guardando…" : editando ? "Guardar cambios" : "Guardar venta"}
-              </Button>
-            </div>
+                  if (!r.ok) {
+                    toast.error(r.error ?? "No se pudo guardar la venta.")
+                    return
+                  }
+                  toast.success(editando ? "Venta actualizada" : "Venta registrada", {
+                    description: `${nombre} · ${formatCOP(valor)}`,
+                  })
+                  setOpen(false)
+                })
+              }
+            >
+              <Save className="size-4" />
+              {pendiente ? "Guardando…" : editando ? "Guardar cambios" : "Guardar venta"}
+            </Button>
           </div>
         </div>
       </DialogContent>

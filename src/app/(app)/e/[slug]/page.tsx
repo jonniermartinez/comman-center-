@@ -45,18 +45,10 @@ export default async function DashboardPage({
 
   const hoy = todayISO()
   const mes = await mesActivo(sp.mes)
-  // Un CDA es un nicho propio: su dashboard no pasa por nada de las escuelas.
+  // Un CDA es un nicho propio: su dashboard no pasa por nada de las escuelas
+  // ni del servicio automotriz.
   if (esCda(company.tipo)) {
-    return (
-      <DashboardCda
-        companyId={company.id}
-        companyName={company.name}
-        slug={slug}
-        mes={mes}
-        branches={company.branches}
-        sedeId={typeof sp.sede === "string" ? sp.sede : undefined}
-      />
-    )
+    return <DashboardCda companyId={company.id} companyName={company.name} mes={mes} />
   }
   // Cuántos meses compara la tabla de pauta: tres por defecto, o seis o doce.
   const pedidos = Number(sp.comparar)

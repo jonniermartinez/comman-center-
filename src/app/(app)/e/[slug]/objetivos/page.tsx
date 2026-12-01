@@ -39,7 +39,7 @@ import {
   useEffectiveToday,
 } from "@/lib/store/hooks"
 import { usePeriodo } from "@/lib/store/periodo"
-import { esAutomotriz, esCda } from "@/lib/tipo-empresa"
+import { esAutomotriz } from "@/lib/tipo-empresa"
 
 export default function ObjetivosPage() {
   const company = useActiveCompany()
@@ -99,10 +99,7 @@ export default function ObjetivosPage() {
         "recaudo_presencial",
         "recaudo_digital",
       ]
-    : esCda(company.tipo)
-      ? // Un CDA no vende licencias: sus metas son ventas, facturación y recaudo.
-        ["ventas_mensuales", "facturacion", "recaudo"]
-      : ["ventas_mensuales", "licencias_mensuales", "facturacion", "recaudo"]
+    : ["ventas_mensuales", "licencias_mensuales", "facturacion", "recaudo"]
   const metricasEmpresa = db.metrics.filter((m) => codigosEmpresa.includes(m.code))
   const metricasPersona = db.metrics.filter((m) =>
     ["ventas_efectivas", "ratio_contactabilidad", "ratio_conversion_llamada"].includes(m.code),
