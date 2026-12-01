@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { BASE_VACIA } from "@/lib/store/remote"
 import type { CompanyStatus, Database, MetricUnit, ModuleCode, UserRole } from "@/lib/store/types"
 import type { Tables } from "@/lib/supabase/database.types"
+import { normalizarTipo } from "@/lib/tipo-empresa"
 
 /** Lo que devuelve `snapshot()`: cada lista con las columnas que pedía su select. */
 interface Snapshot {
@@ -88,6 +89,7 @@ export async function loadSnapshot(): Promise<Database> {
       whatsapp: opt(c.whatsapp),
       accent_color: c.accent_color,
       crm_label: opt(c.crm_label),
+      tipo: normalizarTipo(c.tipo),
       hora_entrada: c.hora_entrada,
       status: c.status as CompanyStatus,
       archived_at: c.archived_at,

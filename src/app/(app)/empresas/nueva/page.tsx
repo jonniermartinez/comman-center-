@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowRight, Check, Info, Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
+import { SelectorTipo } from "@/components/empresas/selector-tipo"
+import type { TipoEmpresa } from "@/lib/tipo-empresa"
 import { toast } from "sonner"
 
 import { CityCombobox } from "@/components/city-combobox"
@@ -39,6 +41,7 @@ export default function NuevaEmpresaPage() {
 
   const [step, setStep] = useState(1)
   const [creando, startCreacion] = useTransition()
+  const [tipo, setTipo] = useState<TipoEmpresa>("escuela")
   const [name, setName] = useState("")
   const [nit, setNit] = useState("")
   const [city, setCity] = useState("Buga")
@@ -95,6 +98,7 @@ export default function NuevaEmpresaPage() {
         department,
         accent_color: accent,
         crm_label: crmLabel || name,
+        tipo,
         modules,
         financing_codes: financing,
         payment_codes: payments,
@@ -192,6 +196,10 @@ export default function NuevaEmpresaPage() {
           {step === 1 && (
             <>
               <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2 sm:col-span-2">
+                  <Label>Tipo de empresa</Label>
+                  <SelectorTipo value={tipo} onChange={setTipo} />
+                </div>
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="name">Nombre de la empresa *</Label>
                   <Input

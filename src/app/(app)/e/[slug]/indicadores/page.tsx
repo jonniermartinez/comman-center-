@@ -35,6 +35,7 @@ import {
 import { businessDaysInMonth, monthLabel } from "@/lib/kpi"
 import { cn } from "@/lib/utils"
 import { mesActivo } from "@/lib/store/periodo-server"
+import { esAutomotriz } from "@/lib/tipo-empresa"
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/
 
@@ -70,7 +71,11 @@ export default async function IndicadoresPage({
       ? sp.c.split(",").filter((id) => company.staff.some((s) => s.id === id))
       : []
 
-  const datos = await loadIndicadores(company.id, desde, hasta)
+  const automotriz = esAutomotriz(company.tipo)
+  const datos = await loadIndicadores(company.id, desde, hasta, company.tipo)
+  // Servicio automotriz: la facturación es el valor final (ya trae la adición y
+  // el descuento) y la pauta se mide solo con lo digital (069).
+  const facturacionDe = (t: FilaIndicadores) => (automotriz ? t.valor_final : facturacionTotal(t))
   const filas = (
     seleccionados.length ? datos.filas.filter((f) => f.staff_id && seleccionados.includes(f.staff_id)) : datos.filas
   ).sort((a, b) => b.total_llamadas - a.total_llamadas)
@@ -91,7 +96,7 @@ export default async function IndicadoresPage({
   // El cumplimiento se mide contra la meta y el presupuesto del mes, que son
   // de toda la empresa: solo se arma sobre un mes entero y sin filtrar equipo.
   const mesEntero = meses.length === 1 && desde === meses[0] && hasta === finDeMes(meses[0])
-  const facturacionEmpresa = facturacionTotal(seleccionados.length ? consolidar(datos.filas) : total)
+  const facturacionEmpresa = facturacionDe(seleccionados.length ? consolidar(datos.filas) : total)
 
   const pct = (n: number, d: number) => formatPercent(d ? n / d : null)
 
@@ -111,6 +116,8 @@ export default async function IndicadoresPage({
       comerciales={conJornada}
       inversion={datos.inversion}
       presupuesto={datos.presupuesto}
+      automotriz={automotriz}
+      pautaDigital={datos.pautaDigital}
       cumplimiento={
         mesEntero
           ? { mes: meses[0], hoy: todayISO(), facturacion: facturacionEmpresa, meta: metaFacturacion }
@@ -159,7 +166,7 @@ export default async function IndicadoresPage({
           { label: "Llamadas", value: total.total_llamadas, unit: "cantidad", hint: `${formatNumber(total.llamadas_contestadas)} contestadas` },
           { label: "Agendas", value: total.total_agendas, unit: "cantidad", hint: `${formatNumber(total.atencion_agenda)} atendidas` },
           { label: "Ventas (base)", value: total.ventas_total, unit: "cantidad", hint: `${total.ventas_presencial} presenciales · ${total.ventas_digital} digitales` },
-          { label: "Facturación total", value: facturacionTotal(total), unit: "moneda", hint: `Valor final ${formatCOP(total.valor_final)}` },
+          { label: "Facturación total", value: facturacionDe(total), unit: "moneda", hint: `Valor final ${formatCOP(total.valor_final)}` },
         ]}
       />
 
@@ -167,13 +174,13 @@ export default async function IndicadoresPage({
       <SectionCard className="mb-4">
         <SectionCardHeader
           title="Rentabilidad de la pauta"
-          description={`ROAS = facturación ÷ invertido en pauta; costo por venta = invertido ÷ ventas. La facturación y las ventas salen de la base; el presupuesto autorizado y lo que va invertido los anota quien administra, mes a mes.${
+          description={`ROAS = facturación ÷ invertido en pauta; costo por venta = invertido ÷ ventas. ${automotriz ? "Solo cuentan las ventas digitales. " : ""}La facturación y las ventas salen de la base; el presupuesto autorizado y lo que va invertido los anota quien administra, mes a mes.${
             meses.length > 1 ? " En un rango de varios meses se suman los de los meses que toca." : ""
           }`}
         />
         <RentabilidadPauta
-          facturacion={facturacionTotal(total)}
-          ventas={total.ventas_total}
+          facturacion={datos.pautaDigital ? datos.pautaDigital.facturacion : facturacionDe(total)}
+          ventas={datos.pautaDigital ? datos.pautaDigital.ventas : total.ventas_total}
           presupuesto={datos.presupuesto}
           inversion={datos.inversion}
         />
@@ -325,8 +332,10 @@ export default async function IndicadoresPage({
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
           Días laborados: {formatNumber(total.dias_laborados)} jornadas registradas contra{" "}
-          {datos.diasHabiles} días hábiles por comercial. Facturación total = valor final − (adición
-          + descuento), como la definió la gerencia.
+          {datos.diasHabiles} días hábiles por comercial.{" "}
+          {automotriz
+            ? "Facturación total = valor final (ya incluye la adición y el descuento)."
+            : "Facturación total = valor final − (adición + descuento), como la definió la gerencia."}
         </p>
       </SectionCard>
 

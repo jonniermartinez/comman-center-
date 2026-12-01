@@ -108,6 +108,8 @@ export function InformeIndicadores({
   inversion,
   presupuesto,
   cumplimiento,
+  automotriz = false,
+  pautaDigital = null,
 }: {
   empresa: string
   periodo: string
@@ -123,9 +125,17 @@ export function InformeIndicadores({
   presupuesto: number | null
   /** Solo cuando el período es un mes entero. */
   cumplimiento: { mes: string; hoy: string; facturacion: number; meta: number | null } | null
+  /** Empresa de servicio automotriz (069): la facturación es el valor final. */
+  automotriz?: boolean
+  /** Solo automotriz: ventas y facturación digitales, con las que se mide la pauta. */
+  pautaDigital?: { ventas: number; facturacion: number } | null
 }) {
-  const facturacion = facturacionTotal(total)
-  const { roas, costoPorVenta } = rentabilidadPauta(facturacion, total.ventas_total, inversion)
+  const facturacion = automotriz ? total.valor_final : facturacionTotal(total)
+  const { roas, costoPorVenta } = rentabilidadPauta(
+    pautaDigital ? pautaDigital.facturacion : facturacion,
+    pautaDigital ? pautaDigital.ventas : total.ventas_total,
+    inversion,
+  )
   const reparto = repartoPorCanal(total)
   const promedios = promediosDe(total)
   const conJornada = filas.filter((f) => f.dias_laborados > 0)
@@ -249,9 +259,10 @@ export function InformeIndicadores({
         />
         <p className="inf-nota inf-aclaracion">
           Días laborados: {formatNumber(total.dias_laborados)} jornadas registradas contra {diasHabiles} días
-          hábiles por comercial. Facturación total = valor final − (adición + descuento), como la definió la
-          gerencia: valor final {formatCOP(total.valor_final)}, adiciones {formatCOP(total.adicion)}, bonos{" "}
-          {formatCOP(total.descuento)}.
+          hábiles por comercial.{" "}
+          {automotriz
+            ? `Facturación total = valor final, que ya incluye la adición y el descuento: ${formatCOP(total.valor_final)}.`
+            : `Facturación total = valor final − (adición + descuento), como la definió la gerencia: valor final ${formatCOP(total.valor_final)}, adiciones ${formatCOP(total.adicion)}, bonos ${formatCOP(total.descuento)}.`}
         </p>
       </Seccion>
 
@@ -317,7 +328,7 @@ export function InformeIndicadores({
             numero(["ventas_sin_tipo", "Sin tipo"]),
             numero(["ventas_total", "Total", true]),
             { titulo: "Valor final", num: true, celda: (f) => formatCOP(f.valor_final) },
-            { titulo: "Facturación total", num: true, total: true, celda: (f) => formatCOP(facturacionTotal(f)) },
+            { titulo: "Facturación total", num: true, total: true, celda: (f) => formatCOP(automotriz ? f.valor_final : facturacionTotal(f)) },
           ]}
         />
       </Seccion>

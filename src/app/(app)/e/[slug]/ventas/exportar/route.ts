@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server"
 import { getCompanyContext, nombreDe } from "@/lib/data/company"
 import { descargaXlsx, encabezadoDe } from "@/lib/data/exportar"
 import { allSales, leerFiltros } from "@/lib/data/records"
+import { esAutomotriz } from "@/lib/tipo-empresa"
 
 /**
  * Las ventas del filtro, en Excel: las mismas que muestra el listado con ese
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     return new Response("No encontrado", { status: 404 })
   }
 
+  const automotriz = esAutomotriz(company.tipo)
   const filtros = leerFiltros(Object.fromEntries(req.nextUrl.searchParams))
   const { rows, truncado } = await allSales(company.id, filtros)
 
@@ -41,7 +43,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
           filtros.estado ? `Estado: ${nombreDe(company.estados, filtros.estado)}` : null,
         ],
       }),
-      columnas: [
+      columnas: automotriz ? columnasAutomotriz : [
         { titulo: "Fecha", ancho: 12 },
         { titulo: "Sede", ancho: 18 },
         { titulo: "Responsable", ancho: 24 },
@@ -68,7 +70,37 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
         { titulo: "Referencia del crédito", ancho: 22 },
         { titulo: "Observación", ancho: 40 },
       ],
-      filas: rows.map((v) => [
+      filas: automotriz ? rows.map((v) => [
+        { fecha: v.report_date },
+        sede(v.branch_id),
+        v.responsable_nombre,
+        catalogo(company.tiposVenta, v.sale_type_code),
+        v.linea_negocio ?? "",
+        catalogo(company.estados, v.state_code),
+        v.fecha_entrega ? { fecha: v.fecha_entrega } : "",
+        v.orden_servicio,
+        v.licencia_id,
+        v.licencia_nombre,
+        v.licencia_celular,
+        v.marca,
+        v.modelo,
+        v.placa,
+        v.color,
+        producto(v.company_product_id, v.product_code),
+        v.servicio_detalle,
+        (v.servicios_obsequio ?? []).join(", "),
+        (v.servicios_premium ?? []).join(", "),
+        { pesos: Number(v.valor_inicial) },
+        { pesos: Number(v.adicion) },
+        { pesos: Number(v.descuento) },
+        { pesos: Number(v.valor_final) },
+        { pesos: Number(v.recaudo) },
+        { pesos: Number(v.saldo) },
+        v.id_asociado,
+        v.id_referido,
+        v.posible_adicion,
+        v.observacion,
+      ]) : rows.map((v) => [
         { fecha: v.report_date },
         sede(v.branch_id),
         v.responsable_nombre,
@@ -100,3 +132,36 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     filtros,
   )
 }
+
+/** Las columnas de la venta de servicio automotriz (069). */
+const columnasAutomotriz = [
+  { titulo: "Fecha", ancho: 12 },
+  { titulo: "Sede", ancho: 18 },
+  { titulo: "Responsable", ancho: 24 },
+  { titulo: "Tipo de venta", ancho: 14 },
+  { titulo: "Línea de negocio", ancho: 16 },
+  { titulo: "Estado", ancho: 14 },
+  { titulo: "Fecha de entrega", ancho: 16 },
+  { titulo: "Orden de servicio", ancho: 16 },
+  { titulo: "Identificación", ancho: 16 },
+  { titulo: "Nombre", ancho: 30 },
+  { titulo: "Celular", ancho: 14 },
+  { titulo: "Marca", ancho: 14 },
+  { titulo: "Modelo", ancho: 14 },
+  { titulo: "Placa", ancho: 10 },
+  { titulo: "Color", ancho: 12 },
+  { titulo: "Servicio", ancho: 22 },
+  { titulo: "Detalle del servicio", ancho: 30 },
+  { titulo: "Servicios obsequio", ancho: 28 },
+  { titulo: "Servicios premium", ancho: 28 },
+  { titulo: "Valor inicial", ancho: 14 },
+  { titulo: "Adición", ancho: 12 },
+  { titulo: "Descuento", ancho: 12 },
+  { titulo: "Valor final", ancho: 14 },
+  { titulo: "Recaudo", ancho: 14 },
+  { titulo: "Saldo", ancho: 14 },
+  { titulo: "Id asociado", ancho: 14 },
+  { titulo: "Id referido", ancho: 14 },
+  { titulo: "Posible adición", ancho: 24 },
+  { titulo: "Observación", ancho: 40 },
+]

@@ -39,11 +39,12 @@ import { Label } from "@/components/ui/label"
 import { formatCOPShort, formatNumber, formatPercent, todayISO } from "@/lib/format"
 import { rentabilidadPauta } from "@/lib/indicadores"
 import { monthLabel } from "@/lib/kpi"
-import { useCompanyMonthly } from "@/lib/data/client-queries"
+import { useCompanyMonthly, useTotalesPorTipo } from "@/lib/data/client-queries"
 import { archiveCompany } from "@/lib/data/companies-actions"
 import { useDb, useIsSuperAdmin, useVisibleCompanies } from "@/lib/store/hooks"
 import { usePeriodo } from "@/lib/store/periodo"
 import type { Company } from "@/lib/store/types"
+import { esAutomotriz } from "@/lib/tipo-empresa"
 
 /**
  * Home del super admin: una tarjeta por empresa cliente con su avance del mes
@@ -324,6 +325,14 @@ function CompanyCard({
       />
 
       <CardContent className="pt-4 pb-5">
+        {esAutomotriz(company.tipo) ? (
+          <MetricasAutomotriz
+            companyId={company.id}
+            month={month}
+            invertido={fila?.inversion_pauta ?? null}
+          />
+        ) : (
+        <>
         {/* La cifra que se busca primero, en grande. */}
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-sm text-muted-foreground">Ventas de {monthLabel(month)}</span>
@@ -368,6 +377,8 @@ function CompanyCard({
             </p>
           </div>
         </div>
+        </>
+        )}
       </CardContent>
 
       <CardFooter className="border-t pt-4 pb-5">
@@ -379,5 +390,73 @@ function CompanyCard({
         </Button>
       </CardFooter>
     </Card>
+  )
+}
+
+/**
+ * Las cifras de la tarjeta de una empresa de servicio automotriz (069).
+ *
+ * Facturación y recaudo van separados en punto físico y digital; el ROAS y el
+ * costo por venta se miden solo con lo digital, que es lo que se pauta. No
+ * lleva renovaciones: eso es de las escuelas.
+ */
+function MetricasAutomotriz({
+  companyId,
+  month,
+  invertido,
+}: {
+  companyId: string
+  month: string
+  invertido: number | null
+}) {
+  const { datos } = useTotalesPorTipo(companyId, month)
+  const fisico = datos.presencial ?? { ventas: 0, facturacion: 0, recaudo: 0 }
+  const digital = datos.digital ?? { ventas: 0, facturacion: 0, recaudo: 0 }
+  const pauta = rentabilidadPauta(digital.facturacion, digital.ventas, invertido)
+
+  return (
+    <>
+      {/* La cifra que se busca primero, en grande. */}
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm text-muted-foreground">Servicios vendidos de {monthLabel(month)}</span>
+        <span className="text-2xl font-semibold tabular-nums">
+          {formatNumber(fisico.ventas + digital.ventas)}
+        </span>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t pt-4">
+        <Cifra label="Facturación · punto físico" valor={formatCOPShort(fisico.facturacion)} />
+        <Cifra label="Facturación · digital" valor={formatCOPShort(digital.facturacion)} />
+        <Cifra label="Recaudo · punto físico" valor={formatCOPShort(fisico.recaudo)} />
+        <Cifra label="Recaudo · digital" valor={formatCOPShort(digital.recaudo)} />
+      </div>
+
+      {/* La pauta del mes, solo con lo digital. Sin inversión anotada va en "—":
+          un cero diría que la pauta no rindió. */}
+      <div className="mt-4 grid grid-cols-3 gap-3 border-t pt-4">
+        <Cifra label="Invertido en pauta" valor={invertido == null ? "—" : formatCOPShort(invertido)} />
+        <Cifra
+          label="ROAS"
+          valor={
+            pauta.roas === null
+              ? "—"
+              : `${pauta.roas.toLocaleString("es-CO", { maximumFractionDigits: 1 })}×`
+          }
+        />
+        <Cifra
+          label="Costo por venta"
+          valor={pauta.costoPorVenta === null ? "—" : formatCOPShort(pauta.costoPorVenta)}
+        />
+      </div>
+    </>
+  )
+}
+
+function Cifra({ label, valor }: { label: string; valor: string }) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="font-medium tabular-nums">{valor}</p>
+    </div>
   )
 }

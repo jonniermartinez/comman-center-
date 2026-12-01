@@ -2,6 +2,7 @@ import "server-only"
 
 import { hoyEnBogota } from "@/lib/mi-jornada"
 import { createClient } from "@/lib/supabase/server"
+import { ESTADOS_AUTOMOTRIZ, esAutomotriz, normalizarTipo, type TipoEmpresa } from "@/lib/tipo-empresa"
 
 export interface BonoAutorizado {
   id: string
@@ -21,6 +22,8 @@ export interface CompanyContext {
   id: string
   name: string
   slug: string
+  /** Formato de la empresa (069). Todo lo propio de servicio automotriz cuelga de acá. */
+  tipo: TipoEmpresa
   crm_label: string | null
   hora_entrada: string
   /** WhatsApp de atención de la oficina, si lo configuraron. */
@@ -93,7 +96,7 @@ export async function getCompanyContext(slug: string): Promise<CompanyContext | 
 
   const { data: company } = await supabase
     .from("companies")
-    .select("id, name, slug, crm_label, hora_entrada, whatsapp, domain")
+    .select("id, name, slug, tipo, crm_label, hora_entrada, whatsapp, domain")
     .eq("slug", slug)
     .maybeSingle()
 
@@ -156,7 +159,13 @@ export async function getCompanyContext(slug: string): Promise<CompanyContext | 
       .select("school_code, name, active")
       .eq("company_id", company.id)
       .order("name"),
-    supabase.from("sale_states").select("code, name").order("sort_order"),
+    // Los estados que solo existen para un tipo de empresa (069) llevan marca:
+    // una escuela ve los de siempre (sin marca) y nada más.
+    supabase
+      .from("sale_states")
+      .select("code, name")
+      .or(`solo_tipo.is.null,solo_tipo.eq.${normalizarTipo(company.tipo)}`)
+      .order("sort_order"),
     supabase.from("payment_methods").select("code, name").order("sort_order"),
     supabase.from("cash_concepts").select("code, name").order("sort_order"),
   ])
@@ -181,8 +190,15 @@ export async function getCompanyContext(slug: string): Promise<CompanyContext | 
         .maybeSingle()
     : { data: null }
 
+  const automotriz = esAutomotriz(company.tipo)
+  // Servicio automotriz usa sus cinco estados, en su orden; una escuela, el catálogo de siempre.
+  const estadosEmpresa = automotriz
+    ? ESTADOS_AUTOMOTRIZ.flatMap((code) => (estados.data ?? []).filter((e) => e.code === code))
+    : (estados.data ?? [])
+
   return {
     ...company,
+    tipo: normalizarTipo(company.tipo),
     branches: branches.data ?? [],
     staff: (staff.data ?? [])
       .map((r) => r.staff)
@@ -220,7 +236,7 @@ export async function getCompanyContext(slug: string): Promise<CompanyContext | 
       name: e.name,
       active: e.active,
     })),
-    estados: estados.data ?? [],
+    estados: estadosEmpresa,
     mediosPago: medios.data ?? [],
     conceptosCaja: conceptos.data ?? [],
   }

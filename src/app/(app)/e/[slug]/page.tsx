@@ -23,6 +23,7 @@ import { getCompanyContext } from "@/lib/data/company"
 import { loadDashboard, MESES_COMPARATIVO } from "@/lib/data/dashboard"
 import { formatCOP, formatCOPShort, formatNumber, formatPercent, todayISO } from "@/lib/format"
 import { monthLabel } from "@/lib/kpi"
+import { esAutomotriz } from "@/lib/tipo-empresa"
 import { mesActivo } from "@/lib/store/periodo-server"
 
 /**
@@ -46,11 +47,17 @@ export default async function DashboardPage({
   // Cuántos meses compara la tabla de pauta: tres por defecto, o seis o doce.
   const pedidos = Number(sp.comparar)
   const comparar = (MESES_COMPARATIVO as readonly number[]).includes(pedidos) ? pedidos : 3
-  const datos = await loadDashboard(company.id, mes, comparar)
+  const datos = await loadDashboard(company.id, mes, comparar, company.tipo)
+  // Empresa de servicio automotriz: las cifras se separan en punto físico y
+  // digital, y la pauta se mide solo con lo digital (069). Una escuela sigue
+  // con lo de siempre.
+  const auto = esAutomotriz(company.tipo) ? datos.automotriz : undefined
+  const pautaFacturacion = auto ? auto.digital.facturacion : datos.totales.facturacion
+  const pautaVentas = auto ? auto.digital.ventas : datos.totales.ventas
 
   return (
     <>
-    <InformeDashboard empresa={company.name} periodo={monthLabel(mes)} datos={datos} />
+    <InformeDashboard empresa={company.name} periodo={monthLabel(mes)} datos={datos} automotriz={esAutomotriz(company.tipo)} />
     <div className="mx-auto max-w-7xl print:hidden">
       <PageHeader
         title={company.name}
@@ -60,23 +67,40 @@ export default async function DashboardPage({
 
       <StatStrip
         className="mb-6"
-        items={[
-          { label: "Ventas del mes", value: datos.totales.ventas, unit: "cantidad" },
-          { label: "Licencias", value: datos.totales.licencias, unit: "cantidad" },
-          { label: "Renovaciones", value: datos.totales.renovaciones, unit: "cantidad" },
-          { label: "Facturación", value: datos.totales.facturacion, unit: "moneda" },
-          { label: "Recaudo", value: datos.totales.recaudo, unit: "moneda" },
-        ]}
+        items={
+          auto
+            ? [
+                { label: "Ventas del mes · punto físico", value: auto.presencial.ventas, unit: "cantidad" },
+                { label: "Ventas del mes · digital", value: auto.digital.ventas, unit: "cantidad" },
+                { label: "Facturación · punto físico", value: auto.presencial.facturacion, unit: "moneda" },
+                { label: "Facturación · digital", value: auto.digital.facturacion, unit: "moneda" },
+                { label: "Recaudo · punto físico", value: auto.presencial.recaudo, unit: "moneda" },
+                { label: "Recaudo · digital", value: auto.digital.recaudo, unit: "moneda" },
+              ]
+            : [
+                { label: "Ventas del mes", value: datos.totales.ventas, unit: "cantidad" },
+                { label: "Licencias", value: datos.totales.licencias, unit: "cantidad" },
+                { label: "Renovaciones", value: datos.totales.renovaciones, unit: "cantidad" },
+                { label: "Facturación", value: datos.totales.facturacion, unit: "moneda" },
+                { label: "Recaudo", value: datos.totales.recaudo, unit: "moneda" },
+              ]
+        }
       />
+      {auto && auto.sinTipo.ventas > 0 && (
+        <p className="-mt-4 mb-6 text-xs text-amber-600">
+          {formatNumber(auto.sinTipo.ventas)} venta(s) del mes no tienen tipo (presencial o digital) y no
+          están en ninguna de las columnas de arriba.
+        </p>
+      )}
 
       <SectionCard className="mb-4">
         <SectionCardHeader
           title="Rentabilidad de la pauta"
-          description={`Cuánto devolvió cada peso invertido en publicidad en ${monthLabel(mes)}. ROAS = facturación ÷ invertido; costo por venta = invertido ÷ ventas.`}
+          description={`Cuánto devolvió cada peso invertido en publicidad en ${monthLabel(mes)}. ROAS = facturación ÷ invertido; costo por venta = invertido ÷ ventas.${auto ? " Solo cuentan las ventas digitales." : ""}`}
         />
         <RentabilidadPauta
-          facturacion={datos.totales.facturacion}
-          ventas={datos.totales.ventas}
+          facturacion={pautaFacturacion}
+          ventas={pautaVentas}
           presupuesto={datos.presupuestoPauta}
           inversion={datos.inversionPauta}
         />
@@ -97,7 +121,7 @@ export default async function DashboardPage({
           description={`${monthLabel(mes)} y los meses anteriores: facturación, lo invertido en pauta, ROAS y costo por venta.`}
         />
         <ComparativoPauta
-          meses={datos.comparativo}
+          meses={auto ? auto.comparativoDigital : datos.comparativo}
           cuantos={comparar}
           hrefMeses={(n) => `/e/${slug}?${new URLSearchParams({ ...(typeof sp.mes === "string" ? { mes: sp.mes } : {}), comparar: String(n) })}`}
         />
@@ -124,8 +148,12 @@ export default async function DashboardPage({
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <SectionCard>
           <SectionCardHeader
-            title="Ventas por financiación"
-            description={`Cómo se financió lo vendido en ${monthLabel(mes)}.`}
+            title={auto ? "Ventas por línea de negocio" : "Ventas por financiación"}
+            description={
+              auto
+                ? `Cómo se cerró lo vendido en ${monthLabel(mes)}.`
+                : `Cómo se financió lo vendido en ${monthLabel(mes)}.`
+            }
           />
           <GraficaBarras
             datos={datos.porFinanciacion.slice(0, 6).map((f) => ({
@@ -138,18 +166,20 @@ export default async function DashboardPage({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Financiación</TableHead>
+                <TableHead>{auto ? "Línea de negocio" : "Financiación"}</TableHead>
                 <TableHead className="text-right">Ventas</TableHead>
-                <TableHead className="text-right">Licencias</TableHead>
+                {!auto && <TableHead className="text-right">Licencias</TableHead>}
                 <TableHead className="text-right">Facturación</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {datos.porFinanciacion.map((f) => (
                 <TableRow key={f.financing_code ?? "sin"}>
-                  <TableCell className="text-sm">{f.financing_name ?? "Sin financiación"}</TableCell>
+                  <TableCell className="text-sm">
+                    {f.financing_name ?? (auto ? "Sin línea" : "Sin financiación")}
+                  </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">{f.ventas}</TableCell>
-                  <TableCell className="text-right tabular-nums">{f.licencias}</TableCell>
+                  {!auto && <TableCell className="text-right tabular-nums">{f.licencias}</TableCell>}
                   <TableCell className="text-right tabular-nums">
                     {formatCOPShort(f.facturacion)}
                   </TableCell>
@@ -157,7 +187,7 @@ export default async function DashboardPage({
               ))}
               {datos.porFinanciacion.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="py-6 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={auto ? 3 : 4} className="py-6 text-center text-sm text-muted-foreground">
                     Sin ventas registradas en el mes.
                   </TableCell>
                 </TableRow>

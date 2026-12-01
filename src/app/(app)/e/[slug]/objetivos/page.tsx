@@ -39,6 +39,7 @@ import {
   useEffectiveToday,
 } from "@/lib/store/hooks"
 import { usePeriodo } from "@/lib/store/periodo"
+import { esAutomotriz } from "@/lib/tipo-empresa"
 
 export default function ObjetivosPage() {
   const company = useActiveCompany()
@@ -52,7 +53,8 @@ export default function ObjetivosPage() {
   // Meta y real vienen juntos de `v_objective_progress`: calcular el real acá
   // sería repetir en TypeScript las sumas que ya hace Postgres, y es cuestión
   // de tiempo que las dos versiones dejen de coincidir.
-  const { datos: progreso } = useObjectiveProgress(company.id, month)
+  const automotriz = esAutomotriz(company.tipo)
+  const { datos: progreso } = useObjectiveProgress(company.id, month, automotriz)
   const puedeEditar = canManage
 
   // Las metas por persona se guardan contra su cuenta, así que solo aplican a
@@ -86,9 +88,19 @@ export default function ObjetivosPage() {
   }
 
   // Métricas de empresa vs métricas por responsable.
-  const metricasEmpresa = db.metrics.filter((m) =>
-    ["ventas_mensuales", "licencias_mensuales", "facturacion", "recaudo"].includes(m.code),
-  )
+  // Una empresa automotriz no tiene licencias: fija meta de ventas, facturación
+  // y recaudo para el punto físico y para lo digital por separado (069).
+  const codigosEmpresa = automotriz
+    ? [
+        "ventas_presencial",
+        "ventas_digital",
+        "facturacion_presencial",
+        "facturacion_digital",
+        "recaudo_presencial",
+        "recaudo_digital",
+      ]
+    : ["ventas_mensuales", "licencias_mensuales", "facturacion", "recaudo"]
+  const metricasEmpresa = db.metrics.filter((m) => codigosEmpresa.includes(m.code))
   const metricasPersona = db.metrics.filter((m) =>
     ["ventas_efectivas", "ratio_contactabilidad", "ratio_conversion_llamada"].includes(m.code),
   )

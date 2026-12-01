@@ -479,6 +479,7 @@ export type Database = {
           status: Database["public"]["Enums"]["company_status"]
           updated_at: string
           whatsapp: string | null
+          tipo: string
         }
         Insert: {
           accent_color?: string
@@ -498,6 +499,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["company_status"]
           updated_at?: string
           whatsapp?: string | null
+          tipo?: string
         }
         Update: {
           accent_color?: string
@@ -517,6 +519,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["company_status"]
           updated_at?: string
           whatsapp?: string | null
+          tipo?: string
         }
         Relationships: [
           {
@@ -2402,16 +2405,19 @@ export type Database = {
           code: string
           name: string
           sort_order: number
+          solo_tipo: string | null
         }
         Insert: {
           code: string
           name: string
           sort_order?: number
+          solo_tipo?: string | null
         }
         Update: {
           code?: string
           name?: string
           sort_order?: number
+          solo_tipo?: string | null
         }
         Relationships: []
       }
@@ -2501,6 +2507,17 @@ export type Database = {
           valor_inicial: number
           valor_lamina: number
           voucher: string | null
+          fecha_entrega: string | null
+          orden_servicio: string | null
+          marca: string | null
+          modelo: string | null
+          placa: string | null
+          color: string | null
+          servicio_detalle: string | null
+          linea_negocio: string | null
+          posible_adicion: string | null
+          servicios_obsequio: string[] | null
+          servicios_premium: string[] | null
         }
         Insert: {
           ad_category_code?: string | null
@@ -2569,6 +2586,17 @@ export type Database = {
           valor_inicial?: number
           valor_lamina?: number
           voucher?: string | null
+          fecha_entrega?: string | null
+          orden_servicio?: string | null
+          marca?: string | null
+          modelo?: string | null
+          placa?: string | null
+          color?: string | null
+          servicio_detalle?: string | null
+          linea_negocio?: string | null
+          posible_adicion?: string | null
+          servicios_obsequio?: string[] | null
+          servicios_premium?: string[] | null
         }
         Update: {
           ad_category_code?: string | null
@@ -2637,6 +2665,17 @@ export type Database = {
           valor_inicial?: number
           valor_lamina?: number
           voucher?: string | null
+          fecha_entrega?: string | null
+          orden_servicio?: string | null
+          marca?: string | null
+          modelo?: string | null
+          placa?: string | null
+          color?: string | null
+          servicio_detalle?: string | null
+          linea_negocio?: string | null
+          posible_adicion?: string | null
+          servicios_obsequio?: string[] | null
+          servicios_premium?: string[] | null
         }
         Relationships: [
           {
@@ -3234,6 +3273,41 @@ export type Database = {
             referencedColumns: ["code"]
           },
         ]
+      }
+      v_monthly_sales_by_linea: {
+        Row: {
+          company_id: string | null
+          facturacion: number | null
+          linea_negocio: string | null
+          period_month: string | null
+          ventas: number | null
+        }
+        Relationships: []
+      }
+      v_monthly_totals_tipo: {
+        Row: {
+          company_id: string | null
+          facturacion_mes: number | null
+          period_month: string | null
+          recaudo_mes: number | null
+          tipo_venta: string | null
+          ventas_mes: number | null
+        }
+        Relationships: []
+      }
+      v_objective_progress_auto: {
+        Row: {
+          company_id: string | null
+          cumplimiento: number | null
+          metric_code: string | null
+          metric_name: string | null
+          period_month: string | null
+          real_value: number | null
+          target_value: number | null
+          unit: string | null
+          user_id: string | null
+        }
+        Relationships: []
       }
       v_monthly_totals: {
         Row: {
