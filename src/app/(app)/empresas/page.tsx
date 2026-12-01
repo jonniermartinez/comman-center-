@@ -44,7 +44,7 @@ import { archiveCompany } from "@/lib/data/companies-actions"
 import { useDb, useIsSuperAdmin, useVisibleCompanies } from "@/lib/store/hooks"
 import { usePeriodo } from "@/lib/store/periodo"
 import type { Company } from "@/lib/store/types"
-import { esAutomotriz } from "@/lib/tipo-empresa"
+import { esAutomotriz, esCda } from "@/lib/tipo-empresa"
 import { cn } from "@/lib/utils"
 
 /**
@@ -63,7 +63,7 @@ const VISTAS: { code: Vista; label: string }[] = [
 
 function grupoDe(c: Pick<Company, "tipo" | "slug">): Exclude<Vista, "general"> {
   if (esAutomotriz(c.tipo)) return "clinica"
-  if (c.slug === "cda-grupo-sport") return "cda"
+  if (esCda(c.tipo)) return "cda"
   return "escuelas"
 }
 
@@ -374,7 +374,19 @@ function CompanyCard({
       />
 
       <CardContent className="pt-4 pb-5">
-        {esAutomotriz(company.tipo) ? (
+        {esCda(company.tipo) ? (
+          // CDA: solo dos cifras, sumando todos sus servicios.
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-xs text-muted-foreground">Ventas de {monthLabel(month)}</p>
+              <p className="text-2xl font-semibold tabular-nums">{formatNumber(totals.ventas)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Facturación</p>
+              <p className="text-2xl font-semibold tabular-nums">{formatCOPShort(totals.facturacion)}</p>
+            </div>
+          </div>
+        ) : esAutomotriz(company.tipo) ? (
           <MetricasAutomotriz
             companyId={company.id}
             month={month}
