@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server"
 import { getCompanyContext, nombreDe } from "@/lib/data/company"
 import { descargaXlsx, encabezadoDe } from "@/lib/data/exportar"
 import { allSales, leerFiltros } from "@/lib/data/records"
-import { esAutomotriz } from "@/lib/tipo-empresa"
+import { esAutomotriz, esCda } from "@/lib/tipo-empresa"
 
 /**
  * Las ventas del filtro, en Excel: las mismas que muestra el listado con ese
@@ -19,6 +19,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   }
 
   const automotriz = esAutomotriz(company.tipo)
+  const cda = esCda(company.tipo)
   const filtros = leerFiltros(Object.fromEntries(req.nextUrl.searchParams))
   const { rows, truncado } = await allSales(company.id, filtros)
 
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
           filtros.estado ? `Estado: ${nombreDe(company.estados, filtros.estado)}` : null,
         ],
       }),
-      columnas: automotriz ? columnasAutomotriz : [
+      columnas: cda ? columnasCda : automotriz ? columnasAutomotriz : [
         { titulo: "Fecha", ancho: 12 },
         { titulo: "Sede", ancho: 18 },
         { titulo: "Responsable", ancho: 24 },
@@ -70,7 +71,21 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
         { titulo: "Referencia del crédito", ancho: 22 },
         { titulo: "Observación", ancho: 40 },
       ],
-      filas: automotriz ? rows.map((v) => [
+      filas: cda ? rows.map((v) => [
+        { fecha: v.report_date },
+        sede(v.branch_id),
+        v.responsable_nombre,
+        v.licencia_nombre,
+        v.licencia_id,
+        v.licencia_celular,
+        v.placa,
+        producto(v.company_product_id, v.product_code),
+        { pesos: Number(v.valor_final) },
+        { pesos: Number(v.recaudo) },
+        { pesos: Number(v.saldo) },
+        catalogo(company.estados, v.state_code),
+        v.observacion,
+      ]) : automotriz ? rows.map((v) => [
         { fecha: v.report_date },
         sede(v.branch_id),
         v.responsable_nombre,
@@ -163,5 +178,22 @@ const columnasAutomotriz = [
   { titulo: "Id asociado", ancho: 14 },
   { titulo: "Id referido", ancho: 14 },
   { titulo: "Posible adición", ancho: 24 },
+  { titulo: "Observación", ancho: 40 },
+]
+
+/** Las columnas de la venta de un CDA: un servicio por fila. */
+const columnasCda = [
+  { titulo: "Fecha", ancho: 12 },
+  { titulo: "Sede", ancho: 22 },
+  { titulo: "Responsable", ancho: 24 },
+  { titulo: "Cliente", ancho: 30 },
+  { titulo: "Documento", ancho: 16 },
+  { titulo: "Celular", ancho: 14 },
+  { titulo: "Placa", ancho: 10 },
+  { titulo: "Servicio", ancho: 36 },
+  { titulo: "Valor", ancho: 14 },
+  { titulo: "Recaudo", ancho: 14 },
+  { titulo: "Saldo", ancho: 14 },
+  { titulo: "Estado", ancho: 14 },
   { titulo: "Observación", ancho: 40 },
 ]
