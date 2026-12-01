@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import { TIPOS_EMPRESA, type TipoEmpresa } from "@/lib/tipo-empresa"
 
 /**
- * Escoge el tipo de la empresa: escuela de conducción o servicio automotriz.
+ * Escoge el tipo de la empresa: escuela de conducción, servicio automotriz o centro de diagnóstico automotor.
  * Cada tipo trae su propio formato de ventas, dashboard y objetivos (069).
  */
 export function SelectorTipo({
@@ -17,7 +17,7 @@ export function SelectorTipo({
   disabled?: boolean
 }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Tipo de empresa">
+    <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Tipo de empresa">
       {TIPOS_EMPRESA.map((t) => (
         <button
           key={t.code}
@@ -35,7 +35,9 @@ export function SelectorTipo({
           <span className="block text-xs text-muted-foreground">
             {t.code === "escuela"
               ? "Licencias, renovaciones y financieras."
-              : "Servicios con vehículo, venta física y digital."}
+              : t.code === "cda"
+                ? "Técnico-mecánica, revisiones y SOAT, con venta digitada a mano."
+                : "Servicios con vehículo, venta física y digital."}
           </span>
         </button>
       ))}
