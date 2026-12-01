@@ -15,17 +15,30 @@
 export const TIPOS_EMPRESA = [
   { code: "escuela", name: "Escuela de conducción" },
   { code: "servicio_automotriz", name: "Servicio automotriz" },
+  { code: "cda", name: "Centro de Diagnóstico Automotor" },
 ] as const
 
 export type TipoEmpresa = (typeof TIPOS_EMPRESA)[number]["code"]
 
 /** Lo que no es exactamente `servicio_automotriz` es escuela. */
 export function normalizarTipo(tipo: string | null | undefined): TipoEmpresa {
-  return tipo === "servicio_automotriz" ? "servicio_automotriz" : "escuela"
+  if (tipo === "servicio_automotriz") return "servicio_automotriz"
+  if (tipo === "cda") return "cda"
+  return "escuela"
 }
 
 export function esAutomotriz(tipo: string | null | undefined): boolean {
   return normalizarTipo(tipo) === "servicio_automotriz"
+}
+
+/**
+ * Centro de Diagnóstico Automotor (migración 070). Es un nicho propio:
+ * ni escuela ni servicio automotriz. Vende técnico-mecánica, revisiones y SOAT,
+ * solos o en combo, con precio por sede. `esAutomotriz` sigue siendo solo de la
+ * clínica: un CDA nunca entra por esa rama.
+ */
+export function esCda(tipo: string | null | undefined): boolean {
+  return normalizarTipo(tipo) === "cda"
 }
 
 export function nombreDeTipo(tipo: string | null | undefined): string {
@@ -127,4 +140,17 @@ export const MEDIOS_PAGO_AUTOMOTRIZ = [
   "transferencia",
   "sistecredito",
   "addi",
+] as const
+
+/** Estados de una venta de CDA: el servicio se presta en el momento o se anula. */
+export const ESTADOS_CDA = ["en_proceso", "anulado"] as const
+
+/** Medios de pago de un CDA (los activa la migración 070). */
+export const MEDIOS_PAGO_CDA = [
+  "efectivo",
+  "tarjeta",
+  "transferencia",
+  "brilla",
+  "addi",
+  "sistecredito",
 ] as const
