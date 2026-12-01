@@ -189,6 +189,24 @@ export interface VentaInput {
    */
   cantidad_final: number
   observacion?: string | null
+  /**
+   * Solo servicio automotriz (069). Una escuela no los manda y quedan en null.
+   * El cliente va en `licencia_*`, el responsable en `staff_id` y presencial /
+   * digital en `sale_type_code`, igual que en una escuela.
+   */
+  fecha_entrega?: string | null
+  orden_servicio?: string | null
+  marca?: string | null
+  modelo?: string | null
+  placa?: string | null
+  color?: string | null
+  servicio_detalle?: string | null
+  linea_negocio?: string | null
+  servicios_obsequio?: string[] | null
+  servicios_premium?: string[] | null
+  posible_adicion?: string | null
+  id_asociado?: string | null
+  id_referido?: string | null
   /** Bonos autorizados aplicados. Su suma es el descuento. */
   bonos?: BonoAplicado[]
   /** Lo que se le agregó al valor de lista. Su suma es la adición. */

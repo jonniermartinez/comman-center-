@@ -97,6 +97,49 @@ export function useCompanyMonthly(month: string) {
   return { datos, cargando }
 }
 
+export interface TotalesPorTipo {
+  ventas: number
+  facturacion: number
+  recaudo: number
+}
+
+/**
+ * Los totales del mes de una empresa automotriz separados por tipo de venta
+ * (presencial y digital), tal como los calcula la vista `v_monthly_totals_tipo`
+ * (069). Solo lo usa la tarjeta de una empresa de ese tipo.
+ */
+export function useTotalesPorTipo(companyId: string, month: string) {
+  const [datos, setDatos] = useState<Record<string, TotalesPorTipo>>({})
+  const [cargando, setCargando] = useState(true)
+
+  useEffect(() => {
+    let vigente = true
+    createClient()
+      .from("v_monthly_totals_tipo")
+      .select("tipo_venta, ventas_mes, facturacion_mes, recaudo_mes")
+      .eq("company_id", companyId)
+      .eq("period_month", month)
+      .then(({ data }) => {
+        if (!vigente) return
+        const porTipo: Record<string, TotalesPorTipo> = {}
+        for (const f of data ?? []) {
+          porTipo[f.tipo_venta ?? "sin_tipo"] = {
+            ventas: Number(f.ventas_mes ?? 0),
+            facturacion: Number(f.facturacion_mes ?? 0),
+            recaudo: Number(f.recaudo_mes ?? 0),
+          }
+        }
+        setDatos(porTipo)
+        setCargando(false)
+      })
+    return () => {
+      vigente = false
+    }
+  }, [companyId, month])
+
+  return { datos, cargando }
+}
+
 export interface ObjectiveProgressRow {
   company_id: string
   period_month: string
@@ -116,7 +159,7 @@ export interface ObjectiveProgressRow {
  * repetir en TypeScript las mismas sumas que ya hace `v_objective_progress`, y
  * es cuestión de tiempo que las dos versiones dejen de coincidir.
  */
-export function useObjectiveProgress(companyId: string, month: string) {
+export function useObjectiveProgress(companyId: string, month: string, automotriz = false) {
   const [datos, setDatos] = useState<ObjectiveProgressRow[]>([])
   const [cargando, setCargando] = useState(true)
 
@@ -124,7 +167,9 @@ export function useObjectiveProgress(companyId: string, month: string) {
     let vigente = true
     setCargando(true)
     createClient()
-      .from("v_objective_progress")
+      // Una empresa automotriz suma a las metas de siempre las de presencial y
+      // digital (069); su vista es la misma más esas filas.
+      .from(automotriz ? "v_objective_progress_auto" : "v_objective_progress")
       .select("*")
       .eq("company_id", companyId)
       .eq("period_month", month)
@@ -136,7 +181,7 @@ export function useObjectiveProgress(companyId: string, month: string) {
     return () => {
       vigente = false
     }
-  }, [companyId, month])
+  }, [companyId, month, automotriz])
 
   return { datos, cargando }
 }

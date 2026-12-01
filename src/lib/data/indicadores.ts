@@ -10,6 +10,7 @@ import {
   type MetasEmpresa,
 } from "@/lib/indicadores"
 import { createClient } from "@/lib/supabase/server"
+import { esAutomotriz } from "@/lib/tipo-empresa"
 
 export interface DatosIndicadores {
   /** Una fila por comercial con actividad o ventas en el rango. */
@@ -43,17 +44,25 @@ export interface DatosIndicadores {
    * Contra ella se calcula el promedio diario que hace falta para llegar.
    */
   metaFacturacionPorMes: { period_month: string; meta: number }[]
+  /**
+   * Solo servicio automotriz (069): las ventas y la facturación digitales de
+   * los meses del rango. Con ellas se miden el ROAS y el costo por venta, que
+   * no cuentan lo que se vende en el punto físico. Null en una escuela.
+   */
+  pautaDigital: { ventas: number; facturacion: number } | null
 }
 
 export async function loadIndicadores(
   companyId: string,
   desde: string,
   hasta: string,
+  tipo?: string | null,
 ): Promise<DatosIndicadores> {
   const supabase = await createClient()
   const meses = mesesDe(desde, hasta)
+  const automotriz = esAutomotriz(tipo)
 
-  const [filas, config, metasFijadas, pauta, objetivos] = await Promise.all([
+  const [filas, config, metasFijadas, pauta, objetivos, digital] = await Promise.all([
     supabase.rpc("indicadores_por_comercial", {
       p_company: companyId,
       p_desde: desde,
@@ -76,9 +85,19 @@ export async function loadIndicadores(
       .from("objectives")
       .select("period_month, target_value")
       .eq("company_id", companyId)
-      .eq("metric_code", "facturacion")
+      // La meta de facturación de una empresa automotriz son dos: la del punto
+      // físico y la digital (069). La de la empresa es su suma.
+      .in("metric_code", automotriz ? ["facturacion_presencial", "facturacion_digital"] : ["facturacion"])
       .is("user_id", null)
       .in("period_month", meses),
+    automotriz
+      ? supabase
+          .from("v_monthly_totals_tipo")
+          .select("ventas_mes, facturacion_mes")
+          .eq("company_id", companyId)
+          .eq("tipo_venta", "digital")
+          .in("period_month", meses)
+      : Promise.resolve(null),
   ])
 
   if (filas.error) throw new Error(`indicadores: ${filas.error.message}`)
@@ -117,8 +136,13 @@ export async function loadIndicadores(
     const anotados = inversionPorMes.flatMap((p) => (p[campo] === null ? [] : [p[campo]]))
     return anotados.length ? anotados.reduce((suma, n) => suma + n, 0) : null
   }
-  const metaFacturacionPorMes = (objetivos.data ?? [])
-    .map((o) => ({ period_month: o.period_month, meta: Number(o.target_value) }))
+  // Una empresa automotriz trae dos metas por mes: se suman en una.
+  const metasPorMes = new Map<string, number>()
+  for (const o of objetivos.data ?? []) {
+    metasPorMes.set(o.period_month, (metasPorMes.get(o.period_month) ?? 0) + Number(o.target_value))
+  }
+  const metaFacturacionPorMes = [...metasPorMes]
+    .map(([period_month, meta]) => ({ period_month, meta }))
     .filter((o) => o.meta > 0)
 
   const numero = (v: unknown) => Number(v ?? 0)
@@ -139,5 +163,11 @@ export async function loadIndicadores(
     inversion: sumar("monto"),
     presupuesto: sumar("presupuesto"),
     metaFacturacionPorMes,
+    pautaDigital: digital
+      ? {
+          ventas: (digital.data ?? []).reduce((a, d) => a + numero(d.ventas_mes), 0),
+          facturacion: (digital.data ?? []).reduce((a, d) => a + numero(d.facturacion_mes), 0),
+        }
+      : null,
   }
 }

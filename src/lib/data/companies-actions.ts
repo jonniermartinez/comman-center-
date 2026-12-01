@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { requireSession } from "@/lib/auth/session"
 import { logAudit } from "@/lib/data/audit"
 import { slugify } from "@/lib/format"
+import { normalizarTipo, type TipoEmpresa } from "@/lib/tipo-empresa"
 import { esCodigoKpi } from "@/lib/indicadores"
 import { createClient } from "@/lib/supabase/server"
 
@@ -37,6 +38,8 @@ export interface NewCompanyInput {
   department?: string
   accent_color: string
   crm_label?: string
+  /** Escuela (por defecto) o servicio automotriz. */
+  tipo?: TipoEmpresa
   modules: string[]
   financing_codes: string[]
   payment_codes: string[]
@@ -73,6 +76,7 @@ export async function createCompany(
       department: input.department?.trim() || null,
       accent_color: input.accent_color,
       crm_label: input.crm_label?.trim() || name,
+      tipo: normalizarTipo(input.tipo),
       created_by: session.profile.id,
     })
     .select("id, slug")
@@ -152,10 +156,17 @@ export async function updateCompany(
     crm_label?: string | null
     domain?: string | null
     whatsapp?: string | null
+    /** Solo el super admin lo cambia. */
+    tipo?: TipoEmpresa
   },
 ): Promise<Result> {
-  await requireSession()
+  const session = await requireSession()
   const supabase = await createClient()
+
+  if (patch.tipo !== undefined) {
+    if (!session.isSuperAdmin) return { ok: false, error: "Solo el super admin cambia el tipo de empresa." }
+    patch = { ...patch, tipo: normalizarTipo(patch.tipo) }
+  }
 
   const { error } = await supabase.from("companies").update(patch).eq("id", companyId)
   if (error) return { ok: false, error: error.message }

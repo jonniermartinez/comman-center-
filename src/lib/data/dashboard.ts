@@ -1,6 +1,7 @@
 import "server-only"
 
 import { createClient } from "@/lib/supabase/server"
+import { esAutomotriz, LINEAS_NEGOCIO } from "@/lib/tipo-empresa"
 
 export interface DashboardData {
   totales: {
@@ -53,6 +54,28 @@ export interface DashboardData {
    * que hace falta para comparar cómo viene rindiendo la pauta.
    */
   comparativo: MesComparado[]
+  /**
+   * Solo en empresas de servicio automotriz (069). Las cifras de siempre
+   * (`totales`, `comparativo`) siguen siendo las de toda la empresa; acá van
+   * las separadas por presencial y digital, y la pauta medida solo con lo
+   * digital. Una escuela no trae este campo.
+   */
+  automotriz?: DatosAutomotriz
+}
+
+export interface TotalesTipo {
+  ventas: number
+  facturacion: number
+  recaudo: number
+}
+
+export interface DatosAutomotriz {
+  presencial: TotalesTipo
+  digital: TotalesTipo
+  /** Ventas sin tipo: no entran a ninguna de las dos columnas. */
+  sinTipo: TotalesTipo
+  /** El mes y los anteriores, con las ventas y la facturación solo digitales. */
+  comparativoDigital: MesComparado[]
 }
 
 export interface MesComparado {
@@ -85,6 +108,7 @@ export async function loadDashboard(
   companyId: string,
   mes: string,
   mesesComparativo: number = 3,
+  tipo?: string | null,
 ): Promise<DashboardData> {
   const supabase = await createClient()
   const periodo = mesesHaciaAtras(mes, mesesComparativo)
@@ -160,6 +184,10 @@ export async function loadDashboard(
 
   const numero = (v: unknown) => Number(v ?? 0)
 
+  // Empresa automotriz: lo mismo, separado por tipo de venta y por línea de
+  // negocio. Una escuela no hace estas consultas.
+  const automotriz = esAutomotriz(tipo) ? await cargarAutomotriz(companyId, mes, periodo, pautaPeriodo.data ?? []) : undefined
+
   // La vista devuelve una fila por sede; el mismo comercial puede aparecer en
   // varias, así que se suman antes de ordenar el ranking.
   const porPersona = new Map<string, DashboardData["ranking"][number]>()
@@ -233,6 +261,7 @@ export async function loadDashboard(
 
   return {
     comparativo,
+    automotriz: automotriz?.datos,
     inversionPauta: pauta.data?.monto == null ? null : numero(pauta.data.monto),
     presupuestoPauta: pauta.data?.presupuesto == null ? null : numero(pauta.data.presupuesto),
     totales: {
@@ -242,15 +271,17 @@ export async function loadDashboard(
       facturacion: numero(totales.data?.facturacion_mes),
       recaudo: numero(totales.data?.recaudo_mes),
     },
-    porFinanciacion: (financiacion.data ?? [])
-      .map((f) => ({
-        financing_code: f.financing_code as string | null,
-        financing_name: f.financing_name as string | null,
-        ventas: numero(f.ventas),
-        licencias: numero(f.licencias),
-        facturacion: numero(f.facturacion),
-      }))
-      .sort((a, b) => b.facturacion - a.facturacion),
+    porFinanciacion: automotriz
+      ? automotriz.porLinea
+      : (financiacion.data ?? [])
+          .map((f) => ({
+            financing_code: f.financing_code as string | null,
+            financing_name: f.financing_name as string | null,
+            ventas: numero(f.ventas),
+            licencias: numero(f.licencias),
+            facturacion: numero(f.facturacion),
+          }))
+          .sort((a, b) => b.facturacion - a.facturacion),
     porMedioPago: (medios.data ?? [])
       .map((m) => ({
         method_code: m.method_code as string | null,
@@ -291,4 +322,73 @@ export async function loadDashboard(
       { nombre: "Ventas", valor: totalesActividad.ventas },
     ],
   }
+}
+
+
+/**
+ * Lo propio de una empresa de servicio automotriz: los totales del mes por
+ * tipo de venta, la pauta medida solo con lo digital y las ventas por línea de
+ * negocio. Todo sale de las vistas de la migración 069.
+ */
+async function cargarAutomotriz(
+  companyId: string,
+  mes: string,
+  periodo: string[],
+  pauta: { period_month: string; monto: number | null; presupuesto: number | null }[],
+) {
+  const supabase = await createClient()
+  const [tipos, lineas] = await Promise.all([
+    supabase
+      .from("v_monthly_totals_tipo")
+      .select("period_month, tipo_venta, ventas_mes, facturacion_mes, recaudo_mes")
+      .eq("company_id", companyId)
+      .in("period_month", periodo),
+    supabase
+      .from("v_monthly_sales_by_linea")
+      .select("linea_negocio, ventas, facturacion")
+      .eq("company_id", companyId)
+      .eq("period_month", mes),
+  ])
+
+  const numero = (v: unknown) => Number(v ?? 0)
+  const filas = tipos.data ?? []
+  const delMes = (tipo: string): TotalesTipo => {
+    const f = filas.find((x) => x.period_month === mes && x.tipo_venta === tipo)
+    return {
+      ventas: numero(f?.ventas_mes),
+      facturacion: numero(f?.facturacion_mes),
+      recaudo: numero(f?.recaudo_mes),
+    }
+  }
+
+  const comparativoDigital: MesComparado[] = periodo.map((m) => {
+    const t = filas.find((x) => x.period_month === m && x.tipo_venta === "digital")
+    const p = pauta.find((x) => x.period_month === m)
+    return {
+      mes: m,
+      ventas: numero(t?.ventas_mes),
+      facturacion: numero(t?.facturacion_mes),
+      presupuesto: p?.presupuesto == null ? null : numero(p.presupuesto),
+      invertido: p?.monto == null ? null : numero(p.monto),
+    }
+  })
+
+  const porLinea = (lineas.data ?? [])
+    .map((l) => ({
+      financing_code: l.linea_negocio as string | null,
+      financing_name:
+        LINEAS_NEGOCIO.find((x) => x.code === l.linea_negocio)?.name ?? null,
+      ventas: numero(l.ventas),
+      licencias: 0,
+      facturacion: numero(l.facturacion),
+    }))
+    .sort((a, b) => b.facturacion - a.facturacion)
+
+  const datos: DatosAutomotriz = {
+    presencial: delMes("presencial"),
+    digital: delMes("digital"),
+    sinTipo: delMes("sin_tipo"),
+    comparativoDigital,
+  }
+  return { datos, porLinea }
 }
