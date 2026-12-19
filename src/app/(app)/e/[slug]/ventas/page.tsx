@@ -261,7 +261,7 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
                 <TableHead className="w-32">{automotriz ? "Tipo de venta" : "Tráfico"}</TableHead>
               </>
             )}
-            {automotriz || cda ? (
+            {automotriz && !cda ? (
               <TableHead className="min-w-48">Detalle del servicio</TableHead>
             ) : (
               <TableHead>Responsable</TableHead>
@@ -270,7 +270,7 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
             <TableHead className="text-right">Valor</TableHead>
             <TableHead className="text-right">Recaudo</TableHead>
             <TableHead className="text-right">Saldo</TableHead>
-            {automotriz && <TableHead className="text-right">Saldo CxC</TableHead>}
+            {automotriz && !cda && <TableHead className="text-right">Saldo CxC</TableHead>}
             <TableHead className="w-24" />
           </TableRow>
         </TableHeader>
@@ -332,7 +332,7 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
                   </TableCell>
                 </>
               )}
-              {automotriz || cda ? (
+              {automotriz && !cda ? (
                 <TableCell className="max-w-64 text-sm">
                   <p className="line-clamp-2 whitespace-pre-line">{v.servicio_detalle ?? "—"}</p>
                 </TableCell>
@@ -375,7 +375,7 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
               >
                 {formatCOP(Number(v.saldo))}
               </TableCell>
-              {automotriz && (
+              {automotriz && !cda && (
                 <TableCell
                   className={
                     saldoCxC(v) > 0
@@ -388,7 +388,7 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
               )}
               <TableCell>
                 <div className="flex justify-end">
-                  <DetalleVenta datos={detalleDe(v)} />
+                  {automotriz && !cda && <DetalleVenta datos={detalleDe(v)} />}
                 </div>
                 {/* Una venta guardada la corrige el super admin o un coordinador
                     habilitado en esta empresa (062): a los demás no se les
