@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/table"
 import { construirHref, getCompanyContext, nombreDe } from "@/lib/data/company"
 import { leerFiltros, listSales, totalesVentas, ventasPorRecontactar } from "@/lib/data/records"
+import { createClient } from "@/lib/supabase/server"
+import type { Filtros } from "@/lib/data/records"
 import { formatCOP, formatDate, todayISO } from "@/lib/format"
 import { esAutomotriz, esCda } from "@/lib/tipo-empresa"
 import { enlaceWhatsApp } from "@/lib/whatsapp"
@@ -36,6 +38,26 @@ import { enlaceWhatsApp } from "@/lib/whatsapp"
  * mira de un vistazo —cliente, producto, valores y saldo— y el resto queda en
  * el detalle de cada fila.
  */
+async function totalSaldoCxC(companyId: string, filtros: Filtros): Promise<number> {
+  const supabase = await createClient()
+  let query = supabase
+    .from("sales")
+    .select("saldo")
+    .eq("company_id", companyId)
+    .eq("state_code", "entregado")
+    .limit(20000)
+  query = filtros.archivadas
+    ? query.not("archived_at", "is", null)
+    : query.is("archived_at", null)
+  if (filtros.desde) query = query.gte("report_date", filtros.desde)
+  if (filtros.hasta) query = query.lte("report_date", filtros.hasta)
+  if (filtros.branchId) query = query.eq("branch_id", filtros.branchId)
+  if (filtros.staffId) query = query.eq("staff_id", filtros.staffId)
+  if (filtros.estado && filtros.estado !== "entregado") return 0
+  const { data } = await query
+  return (data ?? []).reduce((a, r) => a + Number(r.saldo ?? 0), 0)
+}
+
 export default async function VentasPage({ params, searchParams }: PageProps<"/e/[slug]/ventas">) {
   const { slug } = await params
   const sp = await searchParams
@@ -51,11 +73,13 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
   const hoy = todayISO()
   const automotriz = esAutomotriz(company.tipo)
   const cda = esCda(company.tipo)
-  const [pagina, totales, porRecontactar] = await Promise.all([
+  const [pagina, totales, porRecontactar, totalCxC] = await Promise.all([
     listSales(company.id, filtros),
     totalesVentas(company.id, filtros),
     // El seguimiento a 85 días es de las escuelas (certificar la licencia).
     automotriz || cda ? Promise.resolve(0) : ventasPorRecontactar(company.id, filtros, hoy),
+    // CxC: saldo de lo ya entregado, con los mismos filtros de la franja.
+    automotriz && !cda ? totalSaldoCxC(company.id, filtros) : Promise.resolve(0),
   ])
 
   const sede = (id: string) => company.branches.find((b) => b.id === id)?.name ?? "—"
@@ -216,7 +240,12 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
                   { label: "Ventas", value: pagina.total, unit: "cantidad" },
                   { label: "Facturación", value: totales.facturacion, unit: "moneda" },
                   { label: "Recaudado", value: totales.recaudo, unit: "moneda" },
-                  { label: "Saldo", value: totales.saldo, unit: "moneda" },
+                  {
+                    label: "Saldo",
+                    value: totales.saldo,
+                    unit: "moneda",
+                    extra: { label: "CxC", value: totalCxC },
+                  },
                 ]
               : [
                   { label: "Ventas", value: pagina.total, unit: "cantidad" },
@@ -270,8 +299,7 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
             <TableHead className="text-right">Valor</TableHead>
             <TableHead className="text-right">Recaudo</TableHead>
             <TableHead className="text-right">Saldo</TableHead>
-            {automotriz && !cda && <TableHead className="text-right">Saldo CxC</TableHead>}
-            <TableHead className="w-24" />
+                        <TableHead className="w-24" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -375,17 +403,6 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
               >
                 {formatCOP(Number(v.saldo))}
               </TableCell>
-              {automotriz && !cda && (
-                <TableCell
-                  className={
-                    saldoCxC(v) > 0
-                      ? "text-right font-medium tabular-nums text-red-600"
-                      : "text-right tabular-nums text-muted-foreground"
-                  }
-                >
-                  {formatCOP(saldoCxC(v))}
-                </TableCell>
-              )}
               <TableCell>
                 <div className="flex justify-end">
                   {automotriz && !cda && <DetalleVenta datos={detalleDe(v)} />}
@@ -456,7 +473,7 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
             </TableRow>
           ))}
 
-          {pagina.rows.length === 0 && <EmptyRow colSpan={cda ? 10 : automotriz ? 12 : 11} filtrando={filtrando} />}
+          {pagina.rows.length === 0 && <EmptyRow colSpan={cda ? 10 : 11} filtrando={filtrando} />}
         </TableBody>
       </Table>
     </RecordsScaffold>
