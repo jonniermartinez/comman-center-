@@ -8,6 +8,7 @@ import {
 import { NuevaVentaCda, type VentaCdaExistente } from "@/components/captura/nueva-venta-cda"
 import { ArchivarRegistro } from "@/components/registros/archivar-registro"
 import { AlertaSeguimiento } from "@/components/ventas/alerta-seguimiento"
+import { DetalleVenta, type DetalleVentaDatos } from "@/components/ventas/detalle-venta"
 import { ExportarExcel } from "@/components/exportar-excel"
 import { ModuleMissing } from "@/components/module-missing"
 import { RecordFilters } from "@/components/record-filters"
@@ -68,6 +69,76 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
       : id
         ? (company.productosEmpresa.find((p) => p.id === id)?.name ?? null)
         : null
+  type Venta = (typeof pagina.rows)[number]
+  // Saldo CxC: lo que falta por cobrar de un servicio que ya se entregó.
+  // Mientras el vehículo está en proceso el saldo es un cobro futuro, no una
+  // cuenta por cobrar.
+  const saldoCxC = (v: Venta) => (v.state_code === "entregado" ? Number(v.saldo ?? 0) : 0)
+  const txt = (x: unknown) => (x === null || x === undefined ? "" : String(x))
+  const fecha = (x: string | null) => (x ? formatDate(x) : "")
+  const detalleDe = (v: Venta): DetalleVentaDatos => ({
+    titulo: v.licencia_nombre ?? "Venta",
+    subtitulo: [
+      v.orden_servicio ? `Orden ${v.orden_servicio}` : null,
+      sede(v.branch_id),
+      v.report_date ? formatDate(v.report_date) : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    servicio: txt(v.servicio_detalle),
+    secciones: [
+      {
+        titulo: "Cliente",
+        campos: [
+          { etiqueta: "Nombre", valor: txt(v.licencia_nombre) },
+          { etiqueta: "Documento", valor: [v.licencia_tipo_id, v.licencia_id].filter(Boolean).join(" ") },
+          { etiqueta: "Celular", valor: txt(v.licencia_celular) },
+          { etiqueta: "Ciudad", valor: [v.ciudad, v.departamento].filter(Boolean).join(", ") },
+        ],
+      },
+      {
+        titulo: "Vehículo y servicio",
+        campos: [
+          { etiqueta: "Placa", valor: txt(v.placa) },
+          { etiqueta: "Marca / modelo", valor: [v.marca, v.modelo].filter(Boolean).join(" ") },
+          { etiqueta: "Color", valor: txt(v.color) },
+          {
+            etiqueta: "Servicio",
+            valor: nombreDeProducto(v.company_product_id, v.combo_id) ?? nombreDe(company.productos, v.product_code),
+          },
+          { etiqueta: "Línea de negocio", valor: txt(v.linea_negocio) },
+          { etiqueta: "Tipo de venta", valor: nombreDe(company.tiposVenta, v.sale_type_code) },
+          { etiqueta: "Estado", valor: nombreDe(company.estados, v.state_code) },
+          { etiqueta: "Fecha de entrega", valor: fecha(v.fecha_entrega) },
+          { etiqueta: "Servicios de obsequio", valor: (v.servicios_obsequio ?? []).join(", ") },
+          { etiqueta: "Servicios premium", valor: (v.servicios_premium ?? []).join(", ") },
+          { etiqueta: "Posible adición", valor: txt(v.posible_adicion) },
+        ],
+      },
+      {
+        titulo: "Valores",
+        campos: [
+          { etiqueta: "Valor inicial", valor: formatCOP(Number(v.valor_inicial ?? 0)) },
+          { etiqueta: "Adición", valor: formatCOP(Number(v.adicion ?? 0)) },
+          { etiqueta: "Descuento", valor: formatCOP(Number(v.descuento ?? 0)) },
+          { etiqueta: "Valor final", valor: formatCOP(Number(v.valor_final ?? 0)) },
+          { etiqueta: "Recaudo", valor: formatCOP(Number(v.recaudo ?? 0)) },
+          { etiqueta: "Saldo", valor: formatCOP(Number(v.saldo ?? 0)) },
+          { etiqueta: "Saldo CxC", valor: formatCOP(saldoCxC(v)) },
+        ],
+      },
+      {
+        titulo: "Gestión",
+        campos: [
+          { etiqueta: "Responsable", valor: txt(v.responsable_nombre) },
+          { etiqueta: "Observación", valor: txt(v.observacion) },
+          { etiqueta: "Origen", valor: txt(v.source) },
+        ],
+      },
+    ],
+  })
+  // Clínica del Rayón y demás talleres automotrices (no el CDA).
+  const taller = automotriz && !cda
   const filtrando = Object.values(sp).some((v) => typeof v === "string" && v)
 
   return (
@@ -187,12 +258,17 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
             <TableHead className="w-24">{automotriz ? "Servicio" : "Producto"}</TableHead>
             <TableHead className="w-28">{automotriz ? "Vehículo" : "Financiación"}</TableHead>
             <TableHead className="w-32">{automotriz && !cda ? "Tipo de venta" : "Tráfico"}</TableHead>
-            <TableHead>Responsable</TableHead>
+            {taller ? (
+              <TableHead className="min-w-48">Detalle del servicio</TableHead>
+            ) : (
+              <TableHead>Responsable</TableHead>
+            )}
             <TableHead className="w-28">Estado</TableHead>
             <TableHead className="text-right">Valor</TableHead>
             <TableHead className="text-right">Recaudo</TableHead>
             <TableHead className="text-right">Saldo</TableHead>
-            <TableHead className="w-20" />
+            {taller && <TableHead className="text-right">Saldo CxC</TableHead>}
+            <TableHead className="w-24" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -255,9 +331,15 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
                   </TableCell>
                 </>
               )}
-              <TableCell className="max-w-40 truncate text-sm">
-                {v.responsable_nombre ?? "—"}
-              </TableCell>
+              {taller ? (
+                <TableCell className="max-w-64 text-sm">
+                  <p className="line-clamp-2 whitespace-pre-line">{v.servicio_detalle ?? "—"}</p>
+                </TableCell>
+              ) : (
+                <TableCell className="max-w-40 truncate text-sm">
+                  {v.responsable_nombre ?? "—"}
+                </TableCell>
+              )}
               <TableCell>
                 <div className="flex items-center gap-1.5">
                   <Badge
@@ -292,7 +374,21 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
               >
                 {formatCOP(Number(v.saldo))}
               </TableCell>
+              {taller && (
+                <TableCell
+                  className={
+                    saldoCxC(v) > 0
+                      ? "text-right font-medium tabular-nums text-red-600"
+                      : "text-right tabular-nums text-muted-foreground"
+                  }
+                >
+                  {formatCOP(saldoCxC(v))}
+                </TableCell>
+              )}
               <TableCell>
+                <div className="flex justify-end">
+                  <DetalleVenta datos={detalleDe(v)} />
+                </div>
                 {/* Una venta guardada la corrige el super admin o un coordinador
                     habilitado en esta empresa (062): a los demás no se les
                     ofrece un lápiz que la base va a rechazar. Archivarla es
@@ -361,7 +457,7 @@ export default async function VentasPage({ params, searchParams }: PageProps<"/e
             </TableRow>
           ))}
 
-          {pagina.rows.length === 0 && <EmptyRow colSpan={11} filtrando={filtrando} />}
+          {pagina.rows.length === 0 && <EmptyRow colSpan={taller ? 12 : 11} filtrando={filtrando} />}
         </TableBody>
       </Table>
     </RecordsScaffold>
