@@ -13,6 +13,8 @@ export interface StatItem {
    * "sin meta definida" bajo cada cifra era ruido en todas las pantallas.
    */
   hint?: string
+  /** Cifra pequeña junto a la grande (ej. "CxC $0" al lado del saldo). */
+  extra?: { label: string; value: number }
 }
 
 /**
@@ -62,8 +64,13 @@ export function StatStrip({ items, className }: { items: StatItem[]; className?:
                 <span className="truncate text-xs font-medium sm:text-sm">{item.label}</span>
               </div>
 
-              <p className="text-xl font-semibold leading-tight tracking-tight tabular-nums lg:text-[28px]">
+              <p className="flex flex-wrap items-baseline gap-x-2 text-xl font-semibold leading-tight tracking-tight tabular-nums lg:text-[28px]">
                 {principal}
+                {item.extra && (
+                  <span className="text-xs font-medium text-muted-foreground sm:text-sm">
+                    {item.extra.label} {formatByUnit(item.extra.value, "moneda")}
+                  </span>
+                )}
               </p>
 
               {tieneMeta ? (
